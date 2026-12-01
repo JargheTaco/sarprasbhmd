@@ -156,9 +156,10 @@ export default function InventarisPublikPage() {
         <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-start gap-2">
           <BookOpen className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
           <span>
-            <strong>Mencari sarpras untuk dipinjam?</strong>{' '}
+            <strong>Mencari sarpras untuk dipinjam atau arsip aset kampus lainnya?</strong>{' '}
             <Link href="/katalog" className="underline font-semibold text-blue-700">Buka Katalog Peminjaman Sarpras →</Link>
-            {' '}untuk mengajukan peminjaman mobil kampus, aula, atau alat portabel.
+            {' • '}
+            <Link href="/inventaris-aset" className="underline font-semibold text-emerald-700">Buka Inventaris Aset Kampus (Google Sheets) →</Link>
           </span>
         </div>
       </header>

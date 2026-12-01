@@ -14,6 +14,7 @@ import {
   Upload,
 } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 interface Asset {
@@ -281,6 +282,17 @@ export default function InventarisPage() {
       const data = await res.json();
       if (currentRequestId === requestIdRef.current && data?.assets) {
         setAssets(data.assets);
+        if (selectedYear === 'ALL' && !q) {
+          const yearSet = new Set<number>();
+          for (const a of data.assets as Asset[]) {
+            if (a.purchase_year && a.purchase_year > 1900) {
+              yearSet.add(a.purchase_year);
+            }
+          }
+          if (yearSet.size > 0) {
+            setAllYears(Array.from(yearSet).sort((a, b) => b - a));
+          }
+        }
       }
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
@@ -294,16 +306,18 @@ export default function InventarisPage() {
 
   // Debounce search fetch ke server (300ms) untuk menghindari race condition
   useEffect(() => {
-    setCollapsedBuildings(new Set());
     const timer = setTimeout(() => {
-      fetchAssets(search);
+      void fetchAssets(search);
     }, 300);
     return () => clearTimeout(timer);
   }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch langsung ketika filter dropdown berubah
   useEffect(() => {
-    fetchAssets(search);
+    const timer = setTimeout(() => {
+      void fetchAssets(search);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [selectedCategory, selectedAssetType, selectedStatus, selectedBuilding, selectedYear]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -316,20 +330,6 @@ export default function InventarisPage() {
   }, []);
 
   const canEdit = currentUser?.role === 'ADMIN' || currentUser?.role === 'STAFF_SARPRAS';
-
-  useEffect(() => {
-    if (assets.length > 0 && selectedYear === 'ALL' && !search.trim()) {
-      const set = new Set<number>();
-      for (const a of assets) {
-        if (a.purchase_year && a.purchase_year > 1900) {
-          set.add(a.purchase_year);
-        }
-      }
-      if (set.size > 0) {
-        setAllYears(Array.from(set).sort((a, b) => b - a));
-      }
-    }
-  }, [assets, selectedYear, search]);
 
   const yearOptions = useMemo(() => {
     if (allYears.length > 0) return allYears;
@@ -605,13 +605,16 @@ export default function InventarisPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <span className="text-blue-600 font-bold text-xs uppercase tracking-wider">
-            Jobdesc 1 — Inventarisasi Aset
+            Jobdesc 1 — Inventaris Ruangan &amp; Kelas (KIR)
           </span>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-0.5">
-            Arsip & Master Data Inventaris
+            Inventaris Ruangan &amp; Kelas (KIR)
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-          Pengelolaan seluruh aset Universitas Bhamada Slawi — pisahkan aset tetap dari sarana prasarana yang dapat dipinjam.
+            Pengelolaan inventaris ruangan/kelas (database utama) &amp; sarpras yang dapat dipinjam. Untuk ribuan arsip aset induk, buka{' '}
+            <Link href="/dashboard/inventaris-aset" className="text-emerald-700 font-semibold hover:underline">
+              Aset Kampus (Spreadsheet)
+            </Link>.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -712,7 +715,10 @@ export default function InventarisPage() {
             type="text"
             placeholder="Cari kode, nama, tahun (cth: 2019), gedung, ruang..."
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => {
+              setSearch(e.target.value);
+              setCollapsedBuildings(new Set());
+            }}
             className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:bg-white"
           />
         </div>

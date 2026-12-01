@@ -64,6 +64,16 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/inventaris" className="hover:text-blue-400 transition-colors">
+                  Inventaris Ruangan &amp; Kelas (KIR)
+                </Link>
+              </li>
+              <li>
+                <Link href="/inventaris-aset" className="hover:text-blue-400 transition-colors">
+                  Inventaris Aset Kampus
+                </Link>
+              </li>
+              <li>
                 <Link href="/jadwal" className="hover:text-blue-400 transition-colors">
                   Kalender Ketersediaan Sarpras
                 </Link>

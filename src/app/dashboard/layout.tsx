@@ -3,6 +3,7 @@
 import {
     Clock,
     FileCheck2,
+    FileSpreadsheet,
     Globe,
     LayoutDashboard,
     LogOut,
@@ -110,9 +111,15 @@ export default function DashboardLayout({
       badge: relevantPending > 0 ? `${relevantPending} Perlu Tindakan` : null,
     },
     {
-      name: 'Inventarisasi Aset',
+      name: 'Inventaris Ruangan (KIR)',
       href: '/dashboard/inventaris',
       icon: Package,
+      badge: null,
+    },
+    {
+      name: 'Aset Kampus (Spreadsheet)',
+      href: '/dashboard/inventaris-aset',
+      icon: FileSpreadsheet,
       badge: null,
     },
     {

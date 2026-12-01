@@ -5,6 +5,7 @@ import {
   Calendar,
   Car,
   ClipboardList,
+  FileSpreadsheet,
   LayoutDashboard,
   Menu,
   Search,
@@ -34,11 +35,12 @@ export function Navbar() {
   }, [pathname]);
 
   const navLinks = [
-    { name: 'Beranda', href: '/', icon: Building2 },
-    { name: 'Katalog Pinjaman', href: '/katalog', icon: Car },
-    { name: 'Inventaris Aset', href: '/inventaris', icon: ClipboardList },
-    { name: 'Jadwal', href: '/jadwal', icon: Calendar },
-    { name: 'Lacak Tiket', href: '/tracking', icon: Search },
+    { name: 'Beranda', mobileName: 'Beranda', href: '/', icon: Building2 },
+    { name: 'Katalog Pinjaman', mobileName: 'Katalog Pinjaman', href: '/katalog', icon: Car },
+    { name: 'Inventaris KIR', mobileName: 'Inventaris Ruangan & Kelas (KIR)', href: '/inventaris', icon: ClipboardList },
+    { name: 'Aset Kampus', mobileName: 'Inventaris Aset Kampus', href: '/inventaris-aset', icon: FileSpreadsheet },
+    { name: 'Jadwal', mobileName: 'Jadwal', href: '/jadwal', icon: Calendar },
+    { name: 'Lacak Tiket', mobileName: 'Lacak Tiket', href: '/tracking', icon: Search },
   ];
 
   return (
@@ -66,7 +68,7 @@ export function Navbar() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex flex-1 items-center justify-center gap-1 lg:gap-2 min-w-0">
+          <nav className="hidden lg:flex flex-1 items-center justify-center gap-1 min-w-0">
             {navLinks.map((link) => {
               const Icon = link.icon;
               const isActive = pathname === link.href;
@@ -74,7 +76,7 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                  className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap transition-colors ${
                     isActive
                       ? 'text-blue-600 bg-blue-50/80 font-semibold'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
@@ -88,7 +90,7 @@ export function Navbar() {
           </nav>
 
           {/* Action CTAs */}
-          <div className="hidden md:flex items-center gap-2 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
             <Link
               href="/pinjam"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/30 hover:shadow-md transition-all active:scale-95"
@@ -118,7 +120,7 @@ export function Navbar() {
           </div>
 
           {/* Mobile Menu Button */}
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-2 ml-auto">
             <Link
               href="/pinjam"
               className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600"
@@ -138,7 +140,7 @@ export function Navbar() {
 
       {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-2 shadow-lg">
+        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-2 shadow-lg">
           {navLinks.map((link) => {
             const Icon = link.icon;
             const isActive = pathname === link.href;
@@ -154,7 +156,7 @@ export function Navbar() {
                 }`}
               >
                 <Icon className="w-5 h-5 text-slate-400" />
-                {link.name}
+                {link.mobileName}
               </Link>
             );
           })}
