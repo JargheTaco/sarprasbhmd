@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 const DEFAULT_SPREADSHEET_EMBED_URL =
-  'https://docs.google.com/spreadsheets/d/14W63ts7-6APYCl21m9nT_jmTO9MsqR4xf3tr79pHvmk/preview';
+  'https://docs.google.com/spreadsheets/d/1_EaiTedBNL_YRB_ZvRU2GwxRLooLiaPHs70q-FFhk0E/preview';
 
 function toEmbedUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
@@ -28,7 +28,7 @@ const GOOGLE_SHEETS_EMBED_URL = toEmbedUrl(
 );
 
 const GOOGLE_SHEETS_OPEN_URL =
-  'https://docs.google.com/spreadsheets/d/14W63ts7-6APYCl21m9nT_jmTO9MsqR4xf3tr79pHvmk/edit?usp=sharing';
+  'https://docs.google.com/spreadsheets/d/1_EaiTedBNL_YRB_ZvRU2GwxRLooLiaPHs70q-FFhk0E/edit?usp=sharing';
 
 export default function InventarisAsetKampusPublikPage() {
   const [reloadKey, setReloadKey] = useState(0);
