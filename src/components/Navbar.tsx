@@ -46,7 +46,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-4 lg:gap-6 min-h-16 py-2">
+        <div className="flex items-center justify-between gap-3 xl:gap-4 min-h-16 py-2">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
             <div className="w-10 h-10 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
@@ -68,7 +68,7 @@ export function Navbar() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex flex-1 items-center justify-center gap-1 min-w-0">
+          <nav className="hidden xl:flex flex-1 items-center justify-center gap-0.5 2xl:gap-1 min-w-0">
             {navLinks.map((link) => {
               const Icon = link.icon;
               const isActive = pathname === link.href;
@@ -76,13 +76,13 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap transition-colors ${
+                  className={`flex items-center gap-1.5 px-2 2xl:px-3 py-2 rounded-lg text-xs 2xl:text-sm font-medium whitespace-nowrap transition-colors ${
                     isActive
                       ? 'text-blue-600 bg-blue-50/80 font-semibold'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
                   {link.name}
                 </Link>
               );
@@ -90,7 +90,7 @@ export function Navbar() {
           </nav>
 
           {/* Action CTAs */}
-          <div className="hidden lg:flex items-center gap-2 shrink-0">
+          <div className="hidden xl:flex items-center gap-2 shrink-0">
             <Link
               href="/pinjam"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-600/30 hover:shadow-md transition-all active:scale-95"
@@ -120,7 +120,7 @@ export function Navbar() {
           </div>
 
           {/* Mobile Menu Button */}
-          <div className="flex lg:hidden items-center gap-2 ml-auto">
+          <div className="flex xl:hidden items-center gap-2 ml-auto">
             <Link
               href="/pinjam"
               className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600"
@@ -140,7 +140,7 @@ export function Navbar() {
 
       {/* Mobile Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-2 shadow-lg">
+        <div className="xl:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-2 shadow-lg">
           {navLinks.map((link) => {
             const Icon = link.icon;
             const isActive = pathname === link.href;

@@ -10,14 +10,25 @@ import {
 import Link from 'next/link';
 import { useState } from 'react';
 
-// Ganti URL placeholder ini dengan link Embed Google Sheets Anda:
-// Di Google Sheets: File -> Bagikan (Share) -> Publikasikan ke web (Publish to web) -> Sematkan (Embed)
-// Atau atur melalui environment variable NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL
-const PLACEHOLDER_EMBED_URL =
-  'https://docs.google.com/spreadsheets/d/e/GANTI_DENGAN_ID_PUBLISH_GOOGLE_SHEETS_ANDA/pubhtml?widget=true&headers=false';
+const DEFAULT_SPREADSHEET_EMBED_URL =
+  'https://docs.google.com/spreadsheets/d/14W63ts7-6APYCl21m9nT_jmTO9MsqR4xf3tr79pHvmk/preview';
 
-const GOOGLE_SHEETS_EMBED_URL =
-  process.env.NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL?.trim() || PLACEHOLDER_EMBED_URL;
+function toEmbedUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return DEFAULT_SPREADSHEET_EMBED_URL;
+  // Jika URL masih berupa link /edit..., ubah otomatis ke mode /preview agar rapi di iframe
+  if (trimmed.includes('/spreadsheets/d/') && !trimmed.includes('/pubhtml')) {
+    return trimmed.replace(/\/edit(\?.*)?$/, '/preview');
+  }
+  return trimmed;
+}
+
+const GOOGLE_SHEETS_EMBED_URL = toEmbedUrl(
+  process.env.NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL || DEFAULT_SPREADSHEET_EMBED_URL
+);
+
+const GOOGLE_SHEETS_OPEN_URL =
+  'https://docs.google.com/spreadsheets/d/14W63ts7-6APYCl21m9nT_jmTO9MsqR4xf3tr79pHvmk/edit?usp=sharing';
 
 export default function InventarisAsetKampusPublikPage() {
   const [reloadKey, setReloadKey] = useState(0);
@@ -55,13 +66,13 @@ export default function InventarisAsetKampusPublikPage() {
               Muat Ulang Tampilan
             </button>
             <a
-              href={GOOGLE_SHEETS_EMBED_URL}
+              href={process.env.NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL?.trim() || GOOGLE_SHEETS_OPEN_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
-              Buka Layar Penuh
+              Buka di Google Sheets
             </a>
           </div>
         </div>
@@ -78,31 +89,26 @@ export default function InventarisAsetKampusPublikPage() {
         </div>
       </header>
 
-      {/* Info jika masih memakai placeholder URL */}
       {isPlaceholder && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
           <p className="font-bold flex items-center gap-2">
             <Info className="w-4 h-4 text-amber-600 shrink-0" />
-            Placeholder URL Embed Google Sheets Aktif
+            URL Google Sheets Belum Diatur
           </p>
-          <p className="text-amber-800 leading-relaxed">
-            Saat ini iframe masih menggunakan URL placeholder. Agar spreadsheet tampil, buka Google Sheets Anda → pilih{' '}
-            <strong>File → Bagikan → Publikasikan ke web (Publish to web)</strong>, salin tautan embed{' '}
-            <code className="px-1 py-0.5 rounded bg-amber-100 font-mono">.../pubhtml?widget=true&amp;headers=false</code>, lalu pasang ke variabel{' '}
-            <code className="px-1 py-0.5 rounded bg-amber-100 font-mono">NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL</code>{' '}
-            atau ganti konstanta <code className="px-1 py-0.5 rounded bg-amber-100 font-mono">PLACEHOLDER_EMBED_URL</code> di halaman ini.
+          <p className="text-amber-800">
+            Atur URL melalui variabel <code className="px-1 py-0.5 rounded bg-amber-100 font-mono">NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL</code>.
           </p>
         </div>
       )}
 
       {/* Responsive Google Sheets Iframe */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs text-slate-600">
+        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-600">
           <span className="font-semibold flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
             Pratinjau Langsung Google Sheets — Inventaris Aset Kampus
           </span>
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-slate-400 hidden sm:inline">
             Gunakan scroll atau Ctrl+F di dalam tabel jika diperlukan
           </span>
         </div>
