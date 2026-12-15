@@ -1,27 +1,27 @@
 /**
- * Alur persetujuan peminjaman: tiap pihak menyetujui SESUNGGUHNYA sendiri-sendiri,
- * tanpa harus menunggu pihak lain.
+ * Alur persetujuan peminjaman yang disederhanakan:
  *
- * Pengajuan berhenti di satu status `PENDING_APPROVAL` sampai Staff Sarpras,
- * Kepala Bagian Sarpras, dan Kepala Administrasi Umum masing-masing menandatanganinya.
- * Seorang Kepala Bagian tidak perlu menunggu checklist Staff selesai, dan sebaliknya:
- * urutan siapa menandatangani lebih dulu tidak berpengaruh.
- * Pengajuan menjadi `APPROVED` otomatis setelah tiga tanda tangan lengkap,
- * dan `REJECTED` begitu ada satu pihak menolak.
+ * 1. Pengajuan masuk dengan status `PENDING_APPROVAL`.
+ * 2. Kepala Sarpras dan Kepala BAUK (role `KEPALA_ADMIN_UMUM`) menyetujui
+ *    secara paralel tanpa saling menunggu urutan.
+ * 3. Jika salah satu menolak -> status langsung `REJECTED`.
+ * 4. Jika kedua pimpinan menyetujui -> status menjadi `APPROVED` (Siap Diserahkan).
+ * 5. Staff Sarpras memverifikasi penyerahan barang/unit/kunci -> status menjadi `IN_USE`.
+ * 6. Staff Sarpras mengonfirmasi pengembalian -> status menjadi `RETURNED`.
  *
  * File ini murni logika sehingga aman dipakai di server maupun client component.
  */
 
-export type ApprovalStage = 'staff' | 'head' | 'admin_umum';
+export type ApprovalStage = 'head' | 'admin_umum';
 
-export const APPROVAL_STAGES: readonly ApprovalStage[] = ['staff', 'head', 'admin_umum'];
+export const APPROVAL_STAGES: readonly ApprovalStage[] = ['head', 'admin_umum'];
 
 export const TOTAL_APPROVAL_STAGES = APPROVAL_STAGES.length;
 
-export type ApprovalRole = 'STAFF_SARPRAS' | 'KEPALA_SARPRAS' | 'KEPALA_ADMIN_UMUM';
+export type ApprovalRole = 'KEPALA_SARPRAS' | 'KEPALA_ADMIN_UMUM';
 
 export interface ApprovalStageMeta {
-  /** NamaUzuh untuk judul modal dan label antrean. */
+  /** Nama lengkap untuk judul modal dan label antrean. */
   label: string;
   /** Nama pendek untuk chip tanda tangan. */
   shortLabel: string;
@@ -35,19 +35,9 @@ export interface ApprovalStageMeta {
 }
 
 export const APPROVAL_STAGE_META: Record<ApprovalStage, ApprovalStageMeta> = {
-  staff: {
-    label: 'Verifikasi Staff Sarpras',
-    shortLabel: 'Staff Sarpras',
-    role: 'STAFF_SARPRAS',
-    endpoint: 'staff-verify',
-    atField: 'staff_verified_at',
-    byField: 'staff_verified_by',
-    notesField: 'staff_notes',
-    checklistField: 'staff_checklist',
-  },
   head: {
-    label: 'Persetujuan Kepala Bagian Sarpras',
-    shortLabel: 'Kepala Bagian Sarpras',
+    label: 'Persetujuan Kepala Sarpras',
+    shortLabel: 'Kepala Sarpras',
     role: 'KEPALA_SARPRAS',
     endpoint: 'head-approve',
     atField: 'head_approved_at',
@@ -56,8 +46,8 @@ export const APPROVAL_STAGE_META: Record<ApprovalStage, ApprovalStageMeta> = {
     checklistField: 'head_checklist',
   },
   admin_umum: {
-    label: 'Persetujuan Kepala Administrasi Umum',
-    shortLabel: 'Kepala Administrasi Umum',
+    label: 'Persetujuan Kepala BAUK',
+    shortLabel: 'Kepala BAUK',
     role: 'KEPALA_ADMIN_UMUM',
     endpoint: 'admin-approve',
     atField: 'admin_umum_approved_at',
@@ -67,7 +57,7 @@ export const APPROVAL_STAGE_META: Record<ApprovalStage, ApprovalStageMeta> = {
   },
 };
 
-/** Status tunggal tempat semua pengajuan menunggu tiga tanda tangan. */
+/** Status tunggal tempat pengajuan menunggu tanda tangan Kepala Sarpras & Kepala BAUK. */
 export const APPROVAL_STATUS = 'PENDING_APPROVAL';
 
 /** Status lama masih mungkin tersimpan pada database yang belum dimigrasi. */
@@ -79,7 +69,7 @@ export const LEGACY_PENDING_STATUSES = [
 
 export const PENDING_APPROVAL_STATUSES: string[] = [APPROVAL_STATUS, ...LEGACY_PENDING_STATUSES];
 
-/** Status peminjaman yang mendapat persetujuan bersama. */
+/** Status peminjaman yang masih aktif/belum dikembalikan sehingga memblokir peminjaman ulang. */
 export const BLOCKING_LOAN_STATUSES: string[] = [
   APPROVAL_STATUS,
   ...LEGACY_PENDING_STATUSES,
@@ -89,8 +79,6 @@ export const BLOCKING_LOAN_STATUSES: string[] = [
 
 export interface ApprovalSnapshot {
   status?: string | null;
-  staff_verified_at?: string | null;
-  staff_verified_by?: string | null;
   head_approved_at?: string | null;
   head_approved_by?: string | null;
   admin_umum_approved_at?: string | null;
@@ -127,15 +115,10 @@ export function stageForRole(role?: string | null): ApprovalStage | null {
 }
 
 /**
- * Pemisahan kewenangan persetujuan.
- *
- * Checklist Staff hanya untuk `STAFF_SARPRAS`, checklist Kepala Bagian hanya untuk
- * `KEPALA_SARPRAS`, dan checklist Administrasi hanya untuk `KEPALA_ADMIN_UMUM`.
- * Tidak ada role yang boleh menandatangani checklist milik role lain.
- *
- * `ADMIN` tetap dapat menutupi seluruh tahap sebagai kewenangan cadangan,
- * namun antarmuka menampilkan peringatan konfirmasi sebelum menandatangani tahap
- * yang bukan miliknya.
+ * Kewenangan persetujuan pimpinan:
+ * - Kepala Sarpras (`KEPALA_SARPRAS`) menandatangani tahap `head`.
+ * - Kepala BAUK (`KEPALA_ADMIN_UMUM`) menandatangani tahap `admin_umum`.
+ * - `ADMIN` dapat menutupi kedua tahap sebagai cadangan.
  */
 export function canSignStage(role?: string | null, stage?: ApprovalStage | null): boolean {
   if (!role || !stage) return false;
@@ -157,19 +140,27 @@ export function signableStages(role?: string | null): ApprovalStage[] {
 export const APPROVER_ROLE_LABEL: Record<string, string> = {
   ADMIN: 'Administrator',
   STAFF_SARPRAS: 'Staff Sarpras',
-  KEPALA_SARPRAS: 'Kepala Bagian Sarpras',
-  KEPALA_ADMIN_UMUM: 'Kepala Administrasi Umum',
+  KEPALA_SARPRAS: 'Kepala Sarpras',
+  KEPALA_ADMIN_UMUM: 'Kepala BAUK',
 };
 
-/** Pesan penolakan kewenangan yang dipakai bersama oleh ketiga endpoint persetujuan. */
+/** Pesan penolakan kewenangan yang dipakai oleh endpoint persetujuan pimpinan. */
 export function forbiddenStageMessage(stage: ApprovalStage) {
   const stageLabel = APPROVAL_STAGE_META[stage].label;
   const ownerLabel = APPROVER_ROLE_LABEL[APPROVAL_STAGE_META[stage].role];
   return `Akses ditolak. ${stageLabel} hanya bisa diisi oleh ${ownerLabel}.`;
 }
 
-/** Ringkasan progres tanda tangan, mis. "2 dari 3 tanda tangan". */
+/** Ringkasan progres tanda tangan, mis. "1 dari 2 persetujuan". */
 export function approvalProgressLabel(loan: ApprovalSnapshot | null | undefined): string {
   const done = countApprovals(loan);
-  return `${done} dari ${TOTAL_APPROVAL_STAGES} tanda tangan`;
+  return `${done} dari ${TOTAL_APPROVAL_STAGES} persetujuan`;
+}
+
+/** Normalisasi identitas ruangan agar pengecekan blokir sebelum RETURNED konsisten. */
+export function normalizeRoomKey(building?: string | null, roomName?: string | null): string | null {
+  const b = (building || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const r = (roomName || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!b || !r) return null;
+  return `${b}::${r}`;
 }

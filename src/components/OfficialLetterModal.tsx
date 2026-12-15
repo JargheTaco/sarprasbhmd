@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Printer, ShieldCheck, X } from 'lucide-react';
+import { Printer, ShieldCheck, X } from 'lucide-react';
 import Image from 'next/image';
 
 interface LoanData {
@@ -91,7 +91,7 @@ export function OfficialLetterModal({ loan, isOpen, onClose }: Props) {
   };
 
   const STATUS_LABEL: Record<string, string> = {
-    APPROVED: 'Disetujui (Menunggu Serah Terima)',
+    APPROVED: 'Disetujui (Siap Diserahkan)',
     IN_USE: 'Sedang Dipinjam',
     RETURNED: 'Selesai / Sudah Dikembalikan',
   };
@@ -164,7 +164,7 @@ export function OfficialLetterModal({ loan, isOpen, onClose }: Props) {
           {/* Letter Body */}
           <div className="space-y-2 text-xs sm:text-sm">
             <p>
-              Berdasarkan hasil verifikasi administrasi & teknis Staff Sarpras serta persetujuan Kepala Bagian Sarana dan Prasarana dan Kepala Administrasi Umum Kampus, dengan ini menerbitkan izin penggunaan sarana prasarana kepada:
+              Berdasarkan persetujuan Kepala Sarana dan Prasarana serta Kepala BAUK Universitas Bhamada Slawi, dengan ini menerbitkan izin penggunaan sarana prasarana kepada:
             </p>
 
             {/* Borrower Details Table */}
@@ -224,30 +224,12 @@ export function OfficialLetterModal({ loan, isOpen, onClose }: Props) {
             </p>
           </div>
 
-          {/* Verification & Signatures Section */}
-          <div className="mt-5 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2 items-end font-sans">
-            {/* Verifikator Staff */}
+          {/* Verification & Signatures Section: 2 Pimpinan (Kepala Sarpras & Kepala BAUK) */}
+          <div className="mt-5 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-6 items-end font-sans">
+            {/* Kepala Sarpras */}
             <div className="text-center text-xs space-y-1">
-              <p className="text-slate-500 text-[11px]">Telah Diverifikasi Oleh:</p>
-              <p className="font-semibold text-slate-800">Staff Bagian Sarpras</p>
-              <div className="py-1 flex items-center justify-center">
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  VERIFIED DIGITAL
-                </span>
-              </div>
-              <p className="font-bold text-slate-900 underline underline-offset-2">
-                {loan.staff_verified_by || 'Rizky Pratama, S.T.'}
-              </p>
-              <p className="text-[10px] text-slate-500 font-mono">
-                {formatDateIndo(loan.staff_verified_at)}
-              </p>
-            </div>
-
-            {/* Approver Head of Sarpras */}
-            <div className="text-center text-xs space-y-1">
-              <p className="text-slate-500 text-[11px]">Mengetahui & Menyetujui:</p>
-              <p className="font-semibold text-slate-800">Kepala Bagian Sarpras</p>
+              <p className="text-slate-500 text-[11px]">Mengetahui &amp; Menyetujui:</p>
+              <p className="font-semibold text-slate-800">Kepala Sarpras</p>
               <div className="py-1 flex items-center justify-center">
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded border border-blue-200">
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -258,22 +240,22 @@ export function OfficialLetterModal({ loan, isOpen, onClose }: Props) {
                 {loan.head_approved_by || 'Dr. Ir. Hendra Wijaya, M.T.'}
               </p>
               <p className="text-[10px] text-slate-500 font-mono">
-                NIP. 197408122002121001
+                {formatDateIndo(loan.head_approved_at)}
               </p>
             </div>
 
-            {/* Approver Head of General Administration */}
+            {/* Kepala BAUK */}
             <div className="text-center text-xs space-y-1">
               <p className="text-slate-500 text-[11px]">Menyetujui Administrasi:</p>
-              <p className="font-semibold text-slate-800">Kepala Administrasi Umum</p>
+              <p className="font-semibold text-slate-800">Kepala BAUK</p>
               <div className="py-1 flex items-center justify-center">
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-800 bg-cyan-50 px-2.5 py-0.5 rounded border border-cyan-200">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  ADMINISTRATIVELY APPROVED
+                  BAUK APPROVED
                 </span>
               </div>
               <p className="font-bold text-slate-900 underline underline-offset-2">
-                {loan.admin_umum_approved_by || 'Kepala Administrasi Umum'}
+                {loan.admin_umum_approved_by || 'Kepala BAUK'}
               </p>
               <p className="text-[10px] text-slate-500 font-mono">
                 {formatDateIndo(loan.admin_umum_approved_at)}
@@ -281,13 +263,13 @@ export function OfficialLetterModal({ loan, isOpen, onClose }: Props) {
             </div>
           </div>
 
-          {/* Bukti Serah Terima / Penerima Ruangan (CS) */}
+          {/* Bukti Serah Terima / Penyerahan oleh Staff Sarpras */}
           <div className="mt-4 border-t border-dashed border-slate-300 pt-3 font-sans">
             <h4 className="text-center text-[11px] font-bold uppercase tracking-wider text-slate-800">
-              Bukti Penerimaan Ruangan / Serah Terima
+              Bukti Verifikasi Penyerahan &amp; Serah Terima Sarpras
             </h4>
             <p className="text-[10px] text-center text-slate-600 mt-1">
-              Bagian ini diisi dan ditandatangani bersama petugas jaga atau CS Ruangan saat ruang/sarpras diterima.
+              Verifikasi penyerahan dilakukan oleh Staff Sarpras bersama pemohon / penerima saat barang atau kunci diambil.
             </p>
 
             <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
@@ -306,7 +288,7 @@ export function OfficialLetterModal({ loan, isOpen, onClose }: Props) {
                 </span>
               </div>
               <div className="flex gap-2">
-                <span className="text-slate-500 w-32 shrink-0">Tanggal & jam diterima</span>
+                <span className="text-slate-500 w-32 shrink-0">Tanggal &amp; jam serah terima</span>
                 <span className="text-slate-900">
                   {loan.picked_up_at ? formatDateTimeIndo(loan.picked_up_at) : '..........................'}
                 </span>
@@ -320,26 +302,26 @@ export function OfficialLetterModal({ loan, isOpen, onClose }: Props) {
             </div>
 
             <div className="mt-2 text-[11px] text-slate-800">
-              <p className="text-slate-500">Kondisi saat diterima (coret yang tidak berlaku):</p>
+              <p className="text-slate-500">Kondisi saat diserahkan:</p>
               <p className="mt-0.5 font-semibold">
-                {loan.handover_condition ? '☑' : '☐'} Baik &nbsp;&nbsp; {loan.handover_condition === 'RUSAK_RINGAN' ? '☑' : '☐'} Rusak Ringan &nbsp;&nbsp; {loan.handover_condition === 'RUSAK_BERAT' ? '☑' : '☐'} Rusak Berat
+                {loan.handover_condition === 'BAIK' ? '☑' : '☐'} Baik &nbsp;&nbsp; {loan.handover_condition === 'RUSAK_RINGAN' ? '☑' : '☐'} Rusak Ringan &nbsp;&nbsp; {loan.handover_condition === 'RUSAK_BERAT' ? '☑' : '☐'} Rusak Berat
               </p>
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-6 text-[11px]">
               <div className="text-center">
                 <p className="font-bold text-slate-800">Penerima (Pemohon)</p>
-                <p className="text-slate-500">{loan.borrower_name}</p>
+                <p className="text-slate-500">{loan.handover_to_name || loan.borrower_name}</p>
                 <div className="h-14" />
                 <p className="border-t border-slate-400 pt-1">Tanda Tangan &amp; Nama</p>
               </div>
               <div className="text-center">
-                <p className="font-bold text-slate-800">Petugas / CS Ruangan</p>
+                <p className="font-bold text-slate-800">Staff Sarpras (Penyerahan)</p>
                 <p className="text-slate-500">
-                  {loan.handover_to_name || '......................................'}
+                  {loan.staff_verified_by || '......................................'}
                 </p>
                 {loan.handover_to_nip && (
-                  <p className="text-slate-500">NIP: {loan.handover_to_nip}</p>
+                  <p className="text-slate-500">NIP Penerima: {loan.handover_to_nip}</p>
                 )}
                 <div className="h-14" />
                 <p className="border-t border-slate-400 pt-1">Tanda Tangan &amp; Nama</p>

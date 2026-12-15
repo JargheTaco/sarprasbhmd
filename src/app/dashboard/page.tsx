@@ -4,7 +4,6 @@ import { StatusBadge } from '@/components/StatusBadge';
 import {
     ArrowRight,
     Car,
-    Clock,
     FileCheck2,
     ShieldCheck,
     Wrench
@@ -80,10 +79,6 @@ export default function DashboardPage() {
     return <div className="p-8 text-center text-slate-500">Memuat statistik sistem...</div>;
   }
 
-  const isStaff = user?.role === 'STAFF_SARPRAS' || user?.role === 'ADMIN';
-  const isHead = user?.role === 'KEPALA_SARPRAS' || user?.role === 'ADMIN';
-  const isAdminUmum = user?.role === 'KEPALA_ADMIN_UMUM' || user?.role === 'ADMIN';
-
   return (
     <div className="space-y-8">
       {/* Role Action Hero Banner */}
@@ -99,7 +94,7 @@ export default function DashboardPage() {
             Selamat Datang, {user?.name}
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Terdapat {stats?.loans.pending_approval || 0} pengajuan peminjaman yang menunggu tiga tanda tangan: Staff Sarpras, Kepala Bagian Sarpras, dan Kepala Administrasi Umum. Tiap pihak bisa langsung menyetujui sendiri tanpa menunggu pihak lain.
+            Terdapat {stats?.loans.pending_approval || 0} pengajuan menunggu persetujuan Kepala Sarpras &amp; Kepala BAUK, serta {stats?.loans.approved || 0} peminjaman siap diverifikasi penyerahannya oleh Staff Sarpras.
           </p>
         </div>
 
@@ -130,7 +125,26 @@ export default function DashboardPage() {
             </div>
           </div>
           <p className="text-3xl font-black text-slate-900">{stats?.loans.pending_approval || 0}</p>
-          <p className="text-xs text-slate-500 mt-1">Staff + Kepala Bagian + Kepala Administrasi</p>
+          <p className="text-xs text-slate-500 mt-1">Kepala Sarpras + Kepala BAUK</p>
+        </Link>
+
+        {/* Metric 2: Siap Diserahkan Staff */}
+        <Link
+          href="/dashboard/peminjaman?tab=handover"
+          className={`p-5 rounded-2xl border transition-all ${
+            (stats?.loans.approved || 0) > 0
+              ? 'bg-emerald-50/50 border-emerald-200 hover:border-emerald-300'
+              : 'bg-white border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-xs font-semibold text-slate-500">2. Siap Diserahkan</span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">
+              <FileCheck2 className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-3xl font-black text-slate-900">{stats?.loans.approved || 0}</p>
+          <p className="text-xs text-slate-500 mt-1">Verifikasi penyerahan Staff Sarpras</p>
         </Link>
 
         {/* Metric 3: Active In Use */}
@@ -139,15 +153,15 @@ export default function DashboardPage() {
           className="p-5 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 transition-all"
         >
           <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-xs font-semibold text-slate-500">3. Sedang Digunakan</span>
+            <span className="text-xs font-semibold text-slate-500">3. Sedang Dipinjam</span>
             <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">
               <Car className="w-4 h-4" />
             </div>
           </div>
           <p className="text-3xl font-black text-slate-900">
-            {(stats?.loans.in_use || 0) + (stats?.loans.approved || 0)}
+            {stats?.loans.in_use || 0}
           </p>
-          <p className="text-xs text-slate-500 mt-1">Armada & ruang terpakai</p>
+          <p className="text-xs text-slate-500 mt-1">Menunggu konfirmasi kembali</p>
         </Link>
 
         {/* Metric 4: Maintenance */}

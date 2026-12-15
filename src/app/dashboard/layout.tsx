@@ -34,7 +34,7 @@ export default function DashboardLayout({
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [pendingCount, setPendingCount] = useState({ approval: 0 });
+  const [pendingCount, setPendingCount] = useState({ approval: 0, handover: 0 });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -61,7 +61,10 @@ export default function DashboardLayout({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.stats?.loans) {
-          setPendingCount({ approval: data.stats.loans.pending_approval || 0 });
+          setPendingCount({
+            approval: data.stats.loans.pending_approval || 0,
+            handover: data.stats.loans.approved || 0,
+          });
         }
       })
       .catch(() => {});
@@ -83,9 +86,9 @@ export default function DashboardLayout({
     );
   }
 
-  const roleLabel = 
-    user?.role === 'KEPALA_SARPRAS' ? 'Kepala Bagian Sarpras' :
-    user?.role === 'KEPALA_ADMIN_UMUM' ? 'Kepala Administrasi Umum' :
+  const roleLabel =
+    user?.role === 'KEPALA_SARPRAS' ? 'Kepala Sarpras' :
+    user?.role === 'KEPALA_ADMIN_UMUM' ? 'Kepala BAUK' :
     user?.role === 'STAFF_SARPRAS' ? 'Staff Sarpras' : 'Administrator';
 
   const roleColor =
@@ -94,8 +97,13 @@ export default function DashboardLayout({
     user?.role === 'STAFF_SARPRAS' ? 'bg-blue-100 text-blue-800 border-blue-200' :
     'bg-emerald-100 text-emerald-800 border-emerald-200';
 
-  // Tiap pihak menyetujui sendiri-sendiri, jadi badge memakai satu antrean.
-  const relevantPending = pendingCount.approval;
+  // Staff Sarpras menangani antrean penyerahan (APPROVED); pimpinan menangani antrean persetujuan.
+  const relevantPending =
+    user?.role === 'STAFF_SARPRAS'
+      ? pendingCount.handover
+      : user?.role === 'ADMIN'
+      ? pendingCount.approval + pendingCount.handover
+      : pendingCount.approval;
 
   const navItems = [
     {

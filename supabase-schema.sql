@@ -72,6 +72,7 @@ create table if not exists loan_requests (
   asset_id text references assets(id),
   room_building text,
   room_name text,
+  equipment_items text,
   start_date date not null,
   start_time time not null,
   end_date date not null,
@@ -105,6 +106,7 @@ create table if not exists loan_requests (
 alter table loan_requests alter column asset_id drop not null;
 alter table loan_requests add column if not exists room_building text;
 alter table loan_requests add column if not exists room_name text;
+alter table loan_requests add column if not exists equipment_items text;
 alter table loan_requests add column if not exists admin_umum_notes text;
 alter table loan_requests add column if not exists admin_umum_checklist jsonb;
 alter table loan_requests add column if not exists admin_umum_approved_at timestamptz;

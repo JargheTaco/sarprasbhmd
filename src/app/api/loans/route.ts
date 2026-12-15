@@ -1,7 +1,37 @@
 import { isLoanableAsset, isMissingColumn } from '@/lib/assetTypes';
-import { BLOCKING_LOAN_STATUSES } from '@/lib/loanApproval';
+import { BLOCKING_LOAN_STATUSES, normalizeRoomKey } from '@/lib/loanApproval';
+import {
+  appendEquipmentTag,
+  extractEquipmentFromLoan,
+  formatLoanSummaryTitle,
+  normalizeEquipmentText,
+} from '@/lib/loanEquipment';
 import { assertSupabaseConfigured, supabaseAdmin, supabaseConfigErrorMessage } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
+
+interface RawLoanRow {
+  id: string;
+  ticket_code: string;
+  borrower_name: string;
+  borrower_id: string;
+  borrower_role: string;
+  borrower_phone: string;
+  borrower_email?: string | null;
+  asset_id?: string | null;
+  room_building?: string | null;
+  room_name?: string | null;
+  equipment_items?: string | null;
+  purpose: string;
+  status: string;
+  assets?: {
+    name?: string | null;
+    code?: string | null;
+    category?: string | null;
+    location?: string | null;
+    specs?: string | null;
+  } | null;
+  [key: string]: unknown;
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -22,49 +52,65 @@ export async function GET(req: NextRequest) {
       query = query.eq('asset_id', assetId);
     }
 
-    if (category && category !== 'ALL') {
-      query = query.eq('assets.category', category);
-    }
-
     if (q) {
-      query = query.or(`ticket_code.ilike.%${q}%,borrower_name.ilike.%${q}%,borrower_id.ilike.%${q}%,borrower_phone.ilike.%${q}%,purpose.ilike.%${q}%`);
+      query = query.or(
+        `ticket_code.ilike.%${q}%,borrower_name.ilike.%${q}%,borrower_id.ilike.%${q}%,borrower_phone.ilike.%${q}%,purpose.ilike.%${q}%,room_name.ilike.%${q}%`
+      );
     }
 
     const { data, error } = await query.order('created_at', { ascending: false });
     if (error) throw error;
-    const loanIds = (data || []).map((loan) => loan.id);
-    const { data: itemRows, error: itemError } = loanIds.length > 0
-      ? await supabaseAdmin
-        .from('loan_request_items')
-        .select('loan_request_id, assets(name, code, category, location, specs)')
-        .in('loan_request_id', loanIds)
-      : { data: [], error: null };
-    if (itemError) throw itemError;
-    const loans = (data || []).map((loan) => ({
-      ...loan,
-      asset_items: [
-        ...(loan.assets ? [loan.assets] : []),
-        ...(itemRows || []).filter((item) => item.loan_request_id === loan.id).map((item) => item.assets?.[0]).filter(Boolean),
-      ],
-      asset_name: [
-        ...(loan.assets ? [loan.assets.name] : []),
-        ...(itemRows || []).filter((item) => item.loan_request_id === loan.id).map((item) => item.assets?.[0]?.name).filter(Boolean),
-      ].join(' + ') || `Ruangan ${loan.room_name || ''}`.trim(),
-      asset_code: [
-        ...(loan.assets ? [loan.assets.code] : []),
-        ...(itemRows || []).filter((item) => item.loan_request_id === loan.id).map((item) => item.assets?.[0]?.code).filter(Boolean),
-      ].join(' + ') || `${loan.room_building || ''} / ${loan.room_name || ''}`.trim(),
-      asset_category: loan.assets?.category || 'ROOM',
-      asset_location: loan.assets?.location || loan.room_building || '-',
-      asset_specs: loan.assets?.specs,
-      assets: undefined,
-    }));
+
+    const rows = (data || []) as RawLoanRow[];
+    const loanIds = rows.map((loan) => loan.id);
+    const { data: itemRows, error: itemError } =
+      loanIds.length > 0
+        ? await supabaseAdmin
+            .from('loan_request_items')
+            .select('loan_request_id, assets(name, code, category, location, specs)')
+            .in('loan_request_id', loanIds)
+        : { data: [], error: null };
+    if (itemError && itemError.code !== '42P01') throw itemError;
+
+    const loans = rows
+      .map((loan) => {
+        const itemAssets = (itemRows || [])
+          .filter((item) => item.loan_request_id === loan.id)
+          .map((item) => item.assets?.[0])
+          .filter(Boolean) as Array<{ name?: string; code?: string; category?: string; location?: string; specs?: string }>;
+
+        const { equipmentText, cleanPurpose } = extractEquipmentFromLoan(loan);
+        const summary = formatLoanSummaryTitle({
+          asset_id: loan.asset_id,
+          assets: loan.assets,
+          itemAssets,
+          room_building: loan.room_building,
+          room_name: loan.room_name,
+          equipmentText,
+        });
+
+        return {
+          ...loan,
+          purpose: cleanPurpose,
+          equipment_items: equipmentText || null,
+          asset_items: [...(loan.assets ? [loan.assets] : []), ...itemAssets],
+          asset_name: summary.asset_name,
+          asset_code: summary.asset_code,
+          asset_category: summary.asset_category,
+          asset_location: summary.asset_location,
+          asset_specs: loan.assets?.specs,
+          assets: undefined,
+        };
+      })
+      .filter((loan) => !category || category === 'ALL' || loan.asset_category === category);
+
     return NextResponse.json({ success: true, loans });
   } catch (err: unknown) {
     console.error('Fetch loans error:', err);
-    const message = err instanceof Error && err.message.includes('Supabase belum dikonfigurasi')
-      ? supabaseConfigErrorMessage
-      : 'Gagal memuat data peminjaman';
+    const message =
+      err instanceof Error && err.message.includes('Supabase belum dikonfigurasi')
+        ? supabaseConfigErrorMessage
+        : 'Gagal memuat data peminjaman';
     return NextResponse.json({ error: message }, { status: 503 });
   }
 }
@@ -91,15 +137,24 @@ export async function POST(req: NextRequest) {
       attachment_url,
       room_building,
       room_name,
-      asset_ids,
+      equipment_items,
     } = body;
 
-    // Validation
+    const equipmentText = normalizeEquipmentText(equipment_items);
+    const hasVehicle = Boolean(typeof asset_id === 'string' && asset_id.trim());
+    const hasRoom = Boolean(
+      typeof room_building === 'string' &&
+        room_building.trim() &&
+        typeof room_name === 'string' &&
+        room_name.trim()
+    );
+    const hasEquipment = Boolean(equipmentText);
+
     if (
       !borrower_name ||
       !borrower_id ||
       !borrower_phone ||
-      (!asset_id && !(room_building && room_name)) ||
+      (!hasVehicle && !hasRoom && !hasEquipment) ||
       !start_date ||
       !start_time ||
       !end_date ||
@@ -107,20 +162,21 @@ export async function POST(req: NextRequest) {
       !purpose
     ) {
       return NextResponse.json(
-        { error: 'Mohon lengkapi seluruh kolom formulir yang wajib diisi' },
+        { error: 'Mohon lengkapi seluruh kolom formulir dan pilih sarpras/ruangan/perlengkapan yang dipinjam' },
         { status: 400 }
       );
     }
 
-    const isRoomLoan = Boolean(!asset_id && room_building && room_name);
-    const requestedAssetIds: string[] = Array.isArray(asset_ids)
-      ? [...new Set(asset_ids.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())))]
-      : [];
-    const additionalAssetIds = isRoomLoan
-      ? requestedAssetIds
-      : requestedAssetIds.filter((id) => id !== asset_id);
+    const startIso = `${start_date} ${start_time}`;
+    const endIso = `${end_date} ${end_time}`;
+    if (startIso >= endIso) {
+      return NextResponse.json(
+        { error: 'Waktu selesai peminjaman harus lebih akhir dari waktu mulai' },
+        { status: 400 }
+      );
+    }
 
-    // Check if asset exists and is not permanently broken
+    // 1. Jika meminjam Kendaraan (disimpan di tabel assets): cek ketersediaan & kunci sampai RETURNED
     interface AssetCheck {
       id: string;
       name: string;
@@ -131,139 +187,88 @@ export async function POST(req: NextRequest) {
       status: string;
       asset_type?: string | null;
     }
-    const assetColumns = 'id, name, category, location, specs, condition, status, asset_type';
-    const assetColumnsLegacy = 'id, name, category, location, specs, condition, status';
-    let asset: AssetCheck | null = null;
-    if (!isRoomLoan) {
+
+    let vehicleAsset: AssetCheck | null = null;
+    if (hasVehicle) {
       const selected = await supabaseAdmin
         .from('assets')
-        .select(assetColumns)
+        .select('id, name, category, location, specs, condition, status, asset_type')
         .eq('id', asset_id)
         .maybeSingle<AssetCheck>();
+
       if (selected.error && isMissingColumn(selected.error)) {
         const legacy = await supabaseAdmin
           .from('assets')
-          .select(assetColumnsLegacy)
+          .select('id, name, category, location, specs, condition, status')
           .eq('id', asset_id)
           .maybeSingle<AssetCheck>();
         if (legacy.error) throw legacy.error;
-        asset = legacy.data;
+        vehicleAsset = legacy.data;
       } else {
         if (selected.error) throw selected.error;
-        asset = selected.data;
-      }
-      if (!asset) {
-        return NextResponse.json({ error: 'Sarpras / Aset yang dipilih tidak ditemukan' }, { status: 404 });
+        vehicleAsset = selected.data;
       }
 
-      if (!isLoanableAsset(asset)) {
+      if (!vehicleAsset) {
+        return NextResponse.json({ error: 'Kendaraan yang dipilih tidak ditemukan' }, { status: 404 });
+      }
+
+      if (!isLoanableAsset(vehicleAsset) && vehicleAsset.category !== 'VEHICLE') {
         return NextResponse.json(
-          { error: 'Aset ini merupakan Inventaris Aset dan tidak tersedia untuk peminjaman.' },
+          { error: 'Unit yang dipilih bukan sarana peminjaman kendaraan.' },
           { status: 400 }
         );
       }
-    }
 
-    if (asset && (asset.status !== 'TERSEDIA' || asset.condition === 'RUSAK_BERAT')) {
-      return NextResponse.json(
-        { error: `Sarpras (${asset.name}) saat ini tidak tersedia untuk dipinjam` },
-        { status: 400 }
-      );
-    }
-
-    interface AdditionalAsset extends AssetCheck {
-      code: string;
-    }
-    let additionalAssets: AdditionalAsset[] = [];
-    if (additionalAssetIds.length > 0) {
-      const selectedAdditional = await supabaseAdmin
-        .from('assets')
-        .select('id, code, name, category, location, specs, condition, status, asset_type')
-        .in('id', additionalAssetIds)
-        .returns<AdditionalAsset[]>();
-      if (selectedAdditional.error && isMissingColumn(selectedAdditional.error)) {
-        const legacy = await supabaseAdmin
-          .from('assets')
-          .select('id, code, name, category, location, specs, condition, status')
-          .in('id', additionalAssetIds)
-          .returns<AdditionalAsset[]>();
-        if (legacy.error) throw legacy.error;
-        additionalAssets = legacy.data || [];
-      } else {
-        if (selectedAdditional.error) throw selectedAdditional.error;
-        additionalAssets = selectedAdditional.data || [];
-      }
-      if (additionalAssets.length !== additionalAssetIds.length) {
-        return NextResponse.json({ error: 'Salah satu peralatan tambahan tidak ditemukan' }, { status: 404 });
-      }
-      const unavailableAsset = additionalAssets.find((selected) =>
-        selected.status !== 'TERSEDIA' || selected.condition === 'RUSAK_BERAT' || !isLoanableAsset(selected)
-      );
-      if (unavailableAsset) {
+      if (vehicleAsset.status !== 'TERSEDIA' || vehicleAsset.condition === 'RUSAK_BERAT') {
         return NextResponse.json(
-          { error: `Peralatan tambahan (${unavailableAsset.name}) tidak tersedia untuk dipinjam` },
+          { error: `Kendaraan (${vehicleAsset.name}) sedang tidak tersedia untuk dipinjam.` },
           { status: 400 }
         );
       }
-    }
 
-    // Check for scheduling conflict with already approved or active loans
-    const startIso = `${start_date} ${start_time}`;
-    const endIso = `${end_date} ${end_time}`;
-
-    if (startIso >= endIso) {
-      return NextResponse.json(
-        { error: 'Waktu selesai peminjaman harus lebih akhir dari waktu mulai' },
-        { status: 400 }
-      );
-    }
-
-    interface ConflictRow {
-      ticket_code: string;
-      start_date: string;
-      start_time: string;
-      end_date: string;
-      end_time: string;
-    }
-
-    const conflictTargets = isRoomLoan
-      ? [{ room_building, room_name: room_name.trim() }]
-      : [{ asset_id }];
-    const conflict = (await Promise.all(conflictTargets.map(async (target) => {
-      let conflictQuery = supabaseAdmin
+      // Kunci total: kendaraan tidak boleh dipinjam lagi selama masih ada tiket yang belum RETURNED/REJECTED
+      const { data: activeVehicleLoans, error: vehicleConflictError } = await supabaseAdmin
         .from('loan_requests')
-        .select('ticket_code, start_date, start_time, end_date, end_time')
-        .in('status', BLOCKING_LOAN_STATUSES);
-      conflictQuery = 'room_building' in target
-        ? conflictQuery.eq('room_building', target.room_building).eq('room_name', target.room_name)
-        : conflictQuery.eq('asset_id', target.asset_id);
-      const { data: possibleConflicts, error: conflictError } = await conflictQuery;
-      if (conflictError) throw conflictError;
-      return (possibleConflicts || []).find((row) =>
-        `${row.start_date} ${row.start_time}` < endIso && `${row.end_date} ${row.end_time}` > startIso
-      ) as ConflictRow | undefined;
-    }))).find(Boolean);
+        .select('ticket_code, status')
+        .eq('asset_id', asset_id)
+        .in('status', BLOCKING_LOAN_STATUSES)
+        .limit(1);
+      if (vehicleConflictError) throw vehicleConflictError;
 
-    const additionalConflict = await Promise.all(additionalAssetIds.map(async (additionalAssetId) => {
-      const { data: possibleConflicts, error: conflictError } = await supabaseAdmin
-        .from('loan_request_items')
-        .select('loan_requests!inner(ticket_code, start_date, start_time, end_date, end_time, status)')
-        .eq('asset_id', additionalAssetId)
-        .in('loan_requests.status', BLOCKING_LOAN_STATUSES);
-      if (conflictError) throw conflictError;
-      return (possibleConflicts || []).map((row) => row.loan_requests?.[0]).find((row) => row &&
-        `${row.start_date} ${row.start_time}` < endIso && `${row.end_date} ${row.end_time}` > startIso
-      ) as ConflictRow | undefined;
-    })).then((conflicts) => conflicts.find(Boolean));
-    const selectedConflict = conflict || additionalConflict;
+      const blockingVehicle = activeVehicleLoans?.[0];
+      if (blockingVehicle) {
+        return NextResponse.json(
+          {
+            error: `Kendaraan (${vehicleAsset.name}) masih berada dalam peminjaman aktif (${blockingVehicle.ticket_code}) dan belum dikembalikan. Tidak dapat dipinjam lagi sebelum ada konfirmasi pengembalian.`,
+          },
+          { status: 409 }
+        );
+      }
+    }
 
-    if (selectedConflict) {
-      return NextResponse.json(
-        {
-          error: `Jadwal bentrok dengan peminjaman lain (${selectedConflict.ticket_code}) pada tanggal ${selectedConflict.start_date} ${selectedConflict.start_time} s/d ${selectedConflict.end_date} ${selectedConflict.end_time}. Silakan pilih waktu atau unit lain.`
-        },
-        { status: 409 }
+    // 2. Jika meminjam Ruangan / Gedung: tidak di database aset, tapi terkunci sampai RETURNED
+    if (hasRoom) {
+      const targetKey = normalizeRoomKey(room_building, room_name);
+      const { data: activeRooms, error: roomConflictError } = await supabaseAdmin
+        .from('loan_requests')
+        .select('ticket_code, room_building, room_name, status')
+        .in('status', BLOCKING_LOAN_STATUSES)
+        .not('room_building', 'is', null)
+        .not('room_name', 'is', null);
+      if (roomConflictError) throw roomConflictError;
+
+      const blockingRoom = (activeRooms || []).find(
+        (row) => normalizeRoomKey(row.room_building, row.room_name) === targetKey
       );
+      if (blockingRoom) {
+        return NextResponse.json(
+          {
+            error: `${room_building} (${room_name.trim()}) masih berada dalam peminjaman aktif (${blockingRoom.ticket_code}) dan belum dikembalikan. Tidak dapat dipinjam lagi sebelum ada konfirmasi pengembalian.`,
+          },
+          { status: 409 }
+        );
+      }
     }
 
     // Generate unique friendly ticket code: SARPRAS-YYYY-XXXX
@@ -276,90 +281,84 @@ export async function POST(req: NextRequest) {
 
     const sequence = ((count || 0) + 1).toString().padStart(4, '0');
     const ticketCode = `SARPRAS-${currentYear}-${sequence}`;
-
     const id = `loan_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
 
-    const { error: insertError } = await supabaseAdmin.from('loan_requests').insert({
+    const baseInsertPayload = {
       id,
       ticket_code: ticketCode,
-      borrower_name,
-      borrower_id,
+      borrower_name: String(borrower_name).trim(),
+      borrower_id: String(borrower_id).trim(),
       borrower_role: borrower_role || 'Mahasiswa',
-      borrower_phone,
-      borrower_email: borrower_email || null,
-      asset_id: isRoomLoan ? null : asset_id,
-      room_building: isRoomLoan ? room_building : null,
-      room_name: isRoomLoan ? room_name.trim() : null,
+      borrower_phone: String(borrower_phone).trim(),
+      borrower_email: borrower_email ? String(borrower_email).trim() : null,
+      asset_id: hasVehicle ? asset_id : null,
+      room_building: hasRoom ? String(room_building).trim() : null,
+      room_name: hasRoom ? String(room_name).trim() : null,
       start_date,
       start_time,
       end_date,
       end_time,
-      purpose,
-      destination: destination || null,
+      purpose: String(purpose).trim(),
+      destination: destination ? String(destination).trim() : null,
       driver_needed: !!driver_needed,
-      attachment_url: attachment_url || null,
+      attachment_url: attachment_url ? String(attachment_url).trim() : null,
       status: 'PENDING_APPROVAL',
       created_at: now,
-    });
-    if (insertError) throw insertError;
+    };
 
-    if (additionalAssetIds.length > 0) {
-      const { error: itemInsertError } = await supabaseAdmin.from('loan_request_items').insert(
-        additionalAssetIds.map((additionalAssetId, index) => ({
-          id: `loan_item_${Date.now()}_${index}_${Math.random().toString(36).substring(2, 5)}`,
-          loan_request_id: id,
-          asset_id: additionalAssetId,
-          created_at: now,
-        }))
-      );
-      if (itemInsertError) throw itemInsertError;
+    let { error: insertError } = await supabaseAdmin.from('loan_requests').insert({
+      ...baseInsertPayload,
+      equipment_items: hasEquipment ? equipmentText : null,
+    });
+
+    // Jika kolom equipment_items belum ada di Supabase, simpan tag perlengkapan di kolom purpose.
+    if (insertError && isMissingColumn(insertError)) {
+      const retry = await supabaseAdmin.from('loan_requests').insert({
+        ...baseInsertPayload,
+        purpose: hasEquipment ? appendEquipmentTag(String(purpose).trim(), equipmentText) : String(purpose).trim(),
+      });
+      insertError = retry.error;
     }
+    if (insertError) throw insertError;
 
     const { data: createdRow, error: createdError } = await supabaseAdmin
       .from('loan_requests')
-      .select('*, assets(name, code, category)')
+      .select('*, assets(name, code, category, location, specs)')
       .eq('id', id)
       .single();
     if (createdError) throw createdError;
-    const { data: createdItems, error: createdItemsError } = await supabaseAdmin
-      .from('loan_request_items')
-      .select('assets(name, code, category, location, specs)')
-      .eq('loan_request_id', id);
-    if (createdItemsError) throw createdItemsError;
-    const createdLoan = {
-      ...createdRow,
-      asset_items: [
-        ...(createdRow.assets ? [createdRow.assets] : []),
-        ...(createdItems || []).map((item) => item.assets?.[0]).filter(Boolean),
-      ],
-      asset_name: [
-        ...(createdRow.assets ? [createdRow.assets.name] : []),
-        ...(createdItems || []).map((item) => item.assets?.[0]?.name).filter(Boolean),
-      ].join(' + ') || `Ruangan ${createdRow.room_name || ''}`.trim(),
-      asset_code: [
-        ...(createdRow.assets ? [createdRow.assets.code] : []),
-        ...(createdItems || []).map((item) => item.assets?.[0]?.code).filter(Boolean),
-      ].join(' + ') || `${createdRow.room_building || ''} / ${createdRow.room_name || ''}`.trim(),
-      asset_category: createdRow.assets?.category || 'ROOM',
-      assets: undefined,
-    };
+
+    const { equipmentText: savedEquipment, cleanPurpose } = extractEquipmentFromLoan(createdRow);
+    const summary = formatLoanSummaryTitle({
+      asset_id: createdRow.asset_id,
+      assets: createdRow.assets,
+      room_building: createdRow.room_building,
+      room_name: createdRow.room_name,
+      equipmentText: savedEquipment,
+    });
 
     return NextResponse.json({
       success: true,
       ticket_code: ticketCode,
-      loan: createdLoan,
+      loan: {
+        ...createdRow,
+        purpose: cleanPurpose,
+        equipment_items: savedEquipment || null,
+        asset_name: summary.asset_name,
+        asset_code: summary.asset_code,
+        asset_category: summary.asset_category,
+        asset_location: summary.asset_location,
+        assets: undefined,
+      },
       message: 'Pengajuan peminjaman berhasil dikirim. Simpan kode tiket untuk pelacakan.',
     });
   } catch (err: unknown) {
     console.error('Submit loan error:', err);
-    const message = err instanceof Error && err.message.includes('Supabase belum dikonfigurasi')
-      ? supabaseConfigErrorMessage
-      : 'Terjadi kegagalan server saat memproses pengajuan peminjaman';
-    return NextResponse.json(
-      { error: message },
-      { status: 503 }
-    );
+    const message =
+      err instanceof Error && err.message.includes('Supabase belum dikonfigurasi')
+        ? supabaseConfigErrorMessage
+        : 'Terjadi kegagalan server saat memproses pengajuan peminjaman';
+    return NextResponse.json({ error: message }, { status: 503 });
   }
 }
-

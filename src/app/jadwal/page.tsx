@@ -1,19 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { 
-  Calendar, 
-  Clock, 
-  Car, 
-  Building2, 
-  Send, 
-  CheckCircle2, 
-  Search, 
-  AlertCircle,
-  Filter
-} from 'lucide-react';
+import { BLOCKING_LOAN_STATUSES } from '@/lib/loanApproval';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Calendar, Search, Send } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 interface LoanSchedule {
   id: string;
@@ -34,6 +25,7 @@ interface LoanSchedule {
 export default function JadwalPage() {
   const [loans, setLoans] = useState<LoanSchedule[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<'ACTIVE' | 'HISTORY'>('ACTIVE');
   const [filterCategory, setFilterCategory] = useState('ALL');
   const [search, setSearch] = useState('');
 
@@ -42,11 +34,7 @@ export default function JadwalPage() {
       .then((res) => res.json())
       .then((data) => {
         if (data?.loans) {
-          // Only show active and approved/in-use or pending schedules
-          const activeSchedules = data.loans.filter((l: LoanSchedule) =>
-            ['PENDING_APPROVAL', 'PENDING_STAFF', 'PENDING_HEAD', 'PENDING_ADMIN_UMUM', 'APPROVED', 'IN_USE'].includes(l.status)
-          );
-          setLoans(activeSchedules);
+          setLoans(data.loans);
         }
       })
       .catch((err) => console.error(err))
@@ -54,14 +42,17 @@ export default function JadwalPage() {
   }, []);
 
   const filteredLoans = loans.filter((l) => {
+    const isActive = BLOCKING_LOAN_STATUSES.includes(l.status);
+    const matchMode = viewMode === 'ACTIVE' ? isActive : l.status === 'RETURNED' || l.status === 'REJECTED';
     const matchCat = filterCategory === 'ALL' || l.asset_category === filterCategory;
     const matchSearch =
       !search.trim() ||
       l.asset_name.toLowerCase().includes(search.toLowerCase()) ||
+      l.asset_code.toLowerCase().includes(search.toLowerCase()) ||
       l.borrower_name.toLowerCase().includes(search.toLowerCase()) ||
       l.purpose.toLowerCase().includes(search.toLowerCase()) ||
       l.ticket_code.toLowerCase().includes(search.toLowerCase());
-    return matchCat && matchSearch;
+    return matchMode && matchCat && matchSearch;
   });
 
   return (
@@ -70,13 +61,13 @@ export default function JadwalPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
           <span className="text-blue-600 font-bold text-xs uppercase tracking-wider">
-            Transparansi Jadwal Sarpras
+            Transparansi Jadwal &amp; Histori Sarpras
           </span>
           <h1 className="text-3xl font-extrabold text-slate-900 mt-1">
-            Kalender & Ketersediaan Sarpras
+            Jadwal Peminjaman &amp; Riwayat
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Periksa jadwal penggunaan mobil kampus, ruang kuliah, dan aula untuk memastikan tidak terjadi bentrok saat mengajukan peminjaman.
+            Pantau kendaraan dan ruangan yang sedang dipinjam (belum dikembalikan) serta riwayat peminjaman sebelumnya.
           </p>
         </div>
 
@@ -89,58 +80,90 @@ export default function JadwalPage() {
         </Link>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+      {/* Mode Switch & Filter Bar */}
+      <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          {[
-            { label: 'Semua Jadwal', val: 'ALL' },
-            { label: 'Mobil Kampus', val: 'VEHICLE' },
-            { label: 'Ruang Kelas & Aula', val: 'ROOM' },
-            { label: 'Elektronik & Lainnya', val: 'ELECTRONIC' },
-          ].map((tab) => (
-            <button
-              key={tab.val}
-              type="button"
-              onClick={() => setFilterCategory(tab.val)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                filterCategory === tab.val
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          <button
+            type="button"
+            onClick={() => setViewMode('ACTIVE')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              viewMode === 'ACTIVE'
+                ? 'bg-slate-900 text-white'
+                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            Sedang Aktif / Belum Dikembalikan
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('HISTORY')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              viewMode === 'HISTORY'
+                ? 'bg-slate-900 text-white'
+                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            Histori Peminjaman Selesai
+          </button>
         </div>
 
-        <div className="relative max-w-xs w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari jadwal / unit..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-2">
+            {[
+              { label: 'Semua', val: 'ALL' },
+              { label: 'Mobil & Bis', val: 'VEHICLE' },
+              { label: 'Ruangan & Gedung', val: 'ROOM' },
+              { label: 'Perlengkapan', val: 'EQUIPMENT' },
+            ].map((tab) => (
+              <button
+                key={tab.val}
+                type="button"
+                onClick={() => setFilterCategory(tab.val)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  filterCategory === tab.val
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative max-w-xs w-full">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari jadwal / peminjam / tiket..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
         </div>
       </div>
 
       {/* Schedule Items List */}
       {loading ? (
-        <div className="p-16 text-center text-slate-500">Memuat kalender jadwal...</div>
+        <div className="p-16 text-center text-slate-500">Memuat jadwal peminjaman...</div>
       ) : filteredLoans.length === 0 ? (
         <div className="p-16 text-center bg-white rounded-3xl border border-slate-200 text-slate-500 space-y-3">
           <Calendar className="w-10 h-10 text-slate-300 mx-auto" />
-          <p className="font-semibold text-slate-700">Tidak ada agenda peminjaman aktif pada filter ini.</p>
-          <p className="text-xs text-slate-400">Seluruh unit sarpras saat ini berstatus bebas / siap dipinjam.</p>
-          <div className="pt-2">
-            <Link
-              href="/pinjam"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
-            >
-              Ajukan Peminjaman Sekarang
-            </Link>
-          </div>
+          <p className="font-semibold text-slate-700">
+            {viewMode === 'ACTIVE'
+              ? 'Tidak ada peminjaman aktif pada filter ini.'
+              : 'Belum ada histori peminjaman selesai pada filter ini.'}
+          </p>
+          {viewMode === 'ACTIVE' && (
+            <div className="pt-2">
+              <Link
+                href="/pinjam"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
+              >
+                Ajukan Peminjaman Sekarang
+              </Link>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -194,4 +217,3 @@ export default function JadwalPage() {
     </div>
   );
 }
-

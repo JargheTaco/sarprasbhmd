@@ -68,7 +68,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       .from('loan_request_items')
       .select('asset_id, assets(id, name, category)')
       .eq('loan_request_id', loan.id);
-    if (itemError) throw itemError;
+    if (itemError && itemError.code !== '42P01') throw itemError;
     const itemAssets = (additionalItems || []).map((item) => item.assets?.[0]).filter(Boolean) as AssetRow[];
     const assetIds = [loan.asset_id, ...(additionalItems || []).map((item) => item.asset_id)].filter(Boolean);
 

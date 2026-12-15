@@ -1,19 +1,20 @@
 'use client';
 
+import { BLOCKING_LOAN_STATUSES } from '@/lib/loanApproval';
 import { StatusBadge } from '@/components/StatusBadge';
 import {
-    Building2,
-    Car,
-    ClipboardList,
-    Layers,
-    MapPin,
-    Search,
-    Send,
-    Tv,
-    Users,
+  Building2,
+  Car,
+  ClipboardList,
+  Lock,
+  MapPin,
+  Package,
+  Search,
+  Send,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface Asset {
   id: string;
@@ -29,38 +30,50 @@ interface Asset {
   purchase_year: number;
 }
 
+interface ActiveLoanRef {
+  ticket_code: string;
+  status: string;
+  asset_id?: string | null;
+}
+
 export default function KatalogPage() {
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [activeLoans, setActiveLoans] = useState<ActiveLoanRef[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
 
   useEffect(() => {
-    let url = '/api/assets?asset_type=SARANA_PRASARANA&';
-    if (selectedCategory !== 'ALL') url += `category=${selectedCategory}&`;
-    if (search.trim()) url += `q=${encodeURIComponent(search.trim())}&`;
+    let url = '/api/assets?asset_type=SARANA_PRASARANA&category=VEHICLE';
+    if (search.trim()) url += `&q=${encodeURIComponent(search.trim())}`;
 
-    // Refresh the public catalog whenever its filters change.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
-    fetch(url)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.assets) {
-          setAssets(data.assets);
+    Promise.all([
+      fetch(url).then((res) => res.json()),
+      fetch('/api/loans').then((res) => res.json()),
+    ])
+      .then(([assetsData, loansData]) => {
+        if (assetsData?.assets) {
+          setAssets(assetsData.assets);
+        }
+        if (loansData?.loans) {
+          setActiveLoans(
+            loansData.loans.filter((loan: ActiveLoanRef) => BLOCKING_LOAN_STATUSES.includes(loan.status))
+          );
         }
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
-  }, [selectedCategory, search]);
+  }, [search]);
 
-  const categories = [
-    { label: 'Semua Sarpras', val: 'ALL', icon: Layers },
-    { label: 'Mobil Kampus', val: 'VEHICLE', icon: Car },
-    { label: 'Ruang Kelas & Aula', val: 'ROOM', icon: Building2 },
-    { label: 'Gedung', val: 'BUILDING', icon: Building2 },
-    { label: 'Alat Elektronik Pembelajaran', val: 'ELECTRONIC', icon: Tv },
-  ];
+  const blockedVehicleMap = useMemo(() => {
+    const map = new Map<string, ActiveLoanRef>();
+    for (const loan of activeLoans) {
+      if (loan.asset_id && !map.has(loan.asset_id)) {
+        map.set(loan.asset_id, loan);
+      }
+    }
+    return map;
+  }, [activeLoans]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -71,10 +84,10 @@ export default function KatalogPage() {
             Layanan Peminjaman Sarpras
           </span>
           <h1 className="text-3xl font-extrabold text-slate-900 mt-1">
-            Katalog Sarpras yang Dapat Dipinjam
+            Katalog Armada Kendaraan Kampus
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Ajukan peminjaman mobil kampus, ruang kelas, aula, proyektor, dan peralatan portabel Sarpras — <strong>tanpa perlu login</strong>.
+            Daftar unit mobil dan bis kampus yang tercatat di database. Ruangan dan perlengkapan lainnya dapat diajukan langsung di formulir peminjaman.
           </p>
         </div>
 
@@ -87,127 +100,139 @@ export default function KatalogPage() {
         </Link>
       </div>
 
-      {/* Banner: link ke inventaris kelas */}
-      <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800 flex items-start gap-2">
-        <ClipboardList className="w-4 h-4 shrink-0 mt-0.5 text-blue-600" />
-        <span>
-          <strong>Inventaris aset ruangan dikelola terpisah dari katalog peminjaman.</strong>{' '}
-          <Link href="/inventaris" className="underline font-semibold text-blue-700">
-            Buka Portal Inventaris Kelas & Ruangan (KIR) →
-          </Link>{' '}
-          untuk melihat seluruh aset tetap seperti meja, kursi, AC, dan peralatan yang terpasang di setiap ruang kuliah.
-        </span>
+      {/* Info cards: Room/Equipment without DB & Inventory portal */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2.5">
+          <Building2 className="w-4 h-4 shrink-0 mt-0.5 text-blue-600" />
+          <div>
+            <strong className="block">Peminjaman Ruangan &amp; Perlengkapan (Tanpa Database):</strong>
+            <span>
+              Ruang kelas, aula, maupun barang seperti kabel HDMI dan kabel roll bisa langsung diisi di{' '}
+              <Link href="/pinjam" className="underline font-semibold text-blue-700">
+                Formulir Peminjaman →
+              </Link>
+            </span>
+          </div>
+        </div>
+
+        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 flex items-start gap-2.5">
+          <ClipboardList className="w-4 h-4 shrink-0 mt-0.5 text-slate-500" />
+          <div>
+            <strong className="block">Inventaris Aset Tetap Ruangan (KIR):</strong>
+            <span>
+              Untuk melihat meja, kursi, AC, dan aset ruangan lainnya, buka{' '}
+              <Link href="/inventaris" className="underline font-semibold text-blue-700">
+                Portal Inventaris Kelas &amp; Ruangan →
+              </Link>
+            </span>
+          </div>
+        </div>
       </div>
 
-      {/* Search & Category Filter Controls */}
-      <div className="space-y-4">
-        <div className="relative max-w-md">
+      {/* Search */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="relative max-w-md w-full">
           <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama aset, kode, lokasi, atau spesifikasi..."
+            placeholder="Cari mobil, bis, plat nomor, atau lokasi..."
             className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
-
-        {/* Categories Bar */}
-        <div className="flex flex-wrap gap-2">
-          {categories.map((cat) => {
-            const Icon = cat.icon;
-            const isSelected = selectedCategory === cat.val;
-            return (
-              <button
-                type="button"
-                key={cat.val}
-                onClick={() => setSelectedCategory(cat.val)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{cat.label}</span>
-              </button>
-            );
-          })}
+        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 font-semibold">
+          <Car className="w-4 h-4 text-blue-600" />
+          <span>{assets.length} Unit Kendaraan</span>
         </div>
       </div>
 
-      {/* Assets Grid */}
+      {/* Vehicles Grid */}
       {loading ? (
-        <div className="p-16 text-center text-slate-500">Memuat data katalog...</div>
+        <div className="p-16 text-center text-slate-500">Memuat data armada kendaraan...</div>
       ) : assets.length === 0 ? (
-        <div className="p-16 text-center bg-white rounded-3xl border border-slate-200 text-slate-500">
-          Tidak ditemukan sarana prasarana yang cocok dengan filter pencarian.
+        <div className="p-16 text-center bg-white rounded-3xl border border-slate-200 text-slate-500 space-y-3">
+          <Package className="w-10 h-10 text-slate-300 mx-auto" />
+          <p>Belum ada unit kendaraan yang cocok dengan pencarian.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {assets.map((asset) => (
-            <div
-              key={asset.id}
-              className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow p-6 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="font-mono text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md">
-                    {asset.code}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <StatusBadge status={asset.condition} type="condition" />
-                    <StatusBadge status={asset.status} type="asset" />
+          {assets.map((asset) => {
+            const blockingLoan = blockedVehicleMap.get(asset.id);
+            const canBorrow = !blockingLoan && asset.status === 'TERSEDIA' && asset.condition !== 'RUSAK_BERAT';
+
+            return (
+              <div
+                key={asset.id}
+                className="bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-shadow p-6 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className="font-mono text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md">
+                      {asset.code}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <StatusBadge status={asset.condition} type="condition" />
+                      {blockingLoan ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                          <Lock className="w-3 h-3" />
+                          Belum Kembali
+                        </span>
+                      ) : (
+                        <StatusBadge status={asset.status} type="asset" />
+                      )}
+                    </div>
+                  </div>
+
+                  <h3 className="font-bold text-lg text-slate-900 mb-2 leading-snug">
+                    {asset.name}
+                  </h3>
+
+                  <p className="text-xs text-slate-500 flex items-center gap-1.5 mb-3">
+                    <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                    <span>{asset.location}</span>
+                  </p>
+
+                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs text-slate-600 leading-relaxed mb-4">
+                    <span className="font-bold text-slate-700 block mb-0.5">Spesifikasi &amp; Kapasitas:</span>
+                    <p>{asset.specs || 'Tersedia untuk operasional akademik.'}</p>
                   </div>
                 </div>
 
-                <h3 className="font-bold text-lg text-slate-900 mb-2 leading-snug">
-                  {asset.name}
-                </h3>
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="text-xs text-slate-500 flex items-center gap-1">
+                    {asset.capacity > 0 && (
+                      <>
+                        <Users className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{asset.capacity} Orang</span>
+                      </>
+                    )}
+                    {asset.purchase_year && (
+                      <span className="text-[11px] text-slate-400 ml-1">
+                        (Pengadaan {asset.purchase_year})
+                      </span>
+                    )}
+                  </div>
 
-                <p className="text-xs text-slate-500 flex items-center gap-1.5 mb-3">
-                  <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span>{asset.location}</span>
-                </p>
-
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs text-slate-600 leading-relaxed mb-4">
-                  <span className="font-bold text-slate-700 block mb-0.5">Spesifikasi & Kapasitas:</span>
-                  <p>{asset.specs || 'Tersedia untuk operasional akademik.'}</p>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
-                <div className="text-xs text-slate-500 flex items-center gap-1">
-                  {asset.capacity > 0 && (
-                    <>
-                      <Users className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{asset.capacity} Orang</span>
-                    </>
-                  )}
-                  {asset.purchase_year && (
-                    <span className="text-[11px] text-slate-400 ml-1">
-                      (Pengadaan {asset.purchase_year})
+                  {canBorrow ? (
+                    <Link
+                      href={`/pinjam?asset_id=${asset.id}`}
+                      className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Pinjam Unit</span>
+                    </Link>
+                  ) : (
+                    <span className="text-xs text-amber-700 font-semibold">
+                      {blockingLoan ? `Aktif (${blockingLoan.ticket_code})` : 'Tidak Tersedia'}
                     </span>
                   )}
                 </div>
-
-                {asset.status === 'TERSEDIA' ? (
-                  <Link
-                    href={`/pinjam?asset_id=${asset.id}`}
-                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition-colors"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Pinjam Unit</span>
-                  </Link>
-                ) : (
-                  <span className="text-xs text-slate-400 italic">Tidak Tersedia</span>
-                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
   );
 }
-

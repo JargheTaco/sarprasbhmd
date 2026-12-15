@@ -1,7 +1,6 @@
 import {
   APPROVAL_STAGES,
   APPROVAL_STAGE_META,
-  ApprovalStage,
   countApprovals,
   isPendingApproval,
 } from '@/lib/loanApproval';
@@ -18,7 +17,7 @@ export interface StageDecisionInput {
   action: 'APPROVE' | 'REJECT';
   notes?: string;
   checklist?: Record<string, unknown>;
-  /** Nama field tanggal penandatanganan tahap ini, mis. `staff_verified_at`. */
+  /** Nama field tanggal penandatanganan tahap ini, mis. `head_approved_at`. */
   atField: string;
   byField: string;
   notesField: string;
@@ -59,52 +58,31 @@ export function ensurePendingApproval(loan: LoanApprovalRow) {
   }
 }
 
-/** Menghitung ulang apakah seluruh pihak sudah menandatangani pengajuan. */
+/** Menghitung apakah kedua pimpinan (Kepala Sarpras & Kepala BAUK) sudah menandatangani. */
 function isAllSigned(loan: Record<string, unknown>) {
   return APPROVAL_STAGES.every((stage) => Boolean(loan[APPROVAL_STAGE_META[stage].atField]));
 }
 
 /**
- * Menutup pengajuan setelah tiga tanda tangan lengkap.
- *
- * Tidak ada lagi tahap Serah Terima terpisah: begitu seluruh pihak menyetujui,
- * peminjaman langsung berstatus `IN_USE` (sedang dipinjam) dan aset ditandai
- * `DIPINJAM` supaya tidak bisa dipinjam ulang.
+ * Mengubah status menjadi `APPROVED` (Siap Diserahkan) setelah kedua pimpinan menyetujui.
+ * Penyerahan fisik/kunci kemudian diverifikasi oleh Staff Sarpras via `/dispatch`.
  */
-async function activateWhenComplete(loan: LoanApprovalRow) {
-  const now = new Date().toISOString();
+async function markApprovedWhenComplete(loanId: string) {
   const { data, error } = await supabaseAdmin
     .from('loan_requests')
-    .update({ status: 'IN_USE', picked_up_at: now })
-    .eq('id', loan.id)
+    .update({ status: 'APPROVED' })
+    .eq('id', loanId)
     .select('*')
     .single();
   if (error) throw error;
-
-  const { data: additionalItems } = await supabaseAdmin
-    .from('loan_request_items')
-    .select('asset_id')
-    .eq('loan_request_id', loan.id);
-  const assetIds = [loan.asset_id, ...(additionalItems || []).map((item) => item.asset_id)].filter(
-    (id): id is string => typeof id === 'string' && id.length > 0
-  );
-  if (assetIds.length > 0) {
-    const { error: assetError } = await supabaseAdmin
-      .from('assets')
-      .update({ status: 'DIPINJAM' })
-      .in('id', assetIds);
-    if (assetError) throw assetError;
-  }
-
   return data;
 }
 
 /**
- * Menyimpan satu tanda tangan persetujuan.
+ * Menyimpan keputusan persetujuan pimpinan (Kepala Sarpras atau Kepala BAUK).
  *
- * Penolakan langsung menutup pengajuan sebagai REJECTED. Persetujuan hanya menaikkan
- * status menjadi APPROVED bila Staff, Kepala Bagian, dan Kepala Administrasi Umum
- * semuanya sudah menandatangani, tanpa harus menunggu secara berurutan.
+ * Penolakan langsung menutup pengajuan sebagai `REJECTED`.
+ * Persetujuan menaikkan status menjadi `APPROVED` begitu kedua pihak menandatangani.
  */
 export async function applyStageDecision(
   loan: LoanApprovalRow,
@@ -140,8 +118,8 @@ export async function applyStageDecision(
   if (fetchError) throw fetchError;
 
   if (!isRejected && isAllSigned(updated)) {
-    const activated = await activateWhenComplete(loan);
-    return { loan: activated, isFullyApproved: true, signedCount: APPROVAL_STAGES.length };
+    const approved = await markApprovedWhenComplete(loan.id);
+    return { loan: approved, isFullyApproved: true, signedCount: APPROVAL_STAGES.length };
   }
 
   return { loan: updated, isFullyApproved: false, signedCount: countApprovals(updated) };

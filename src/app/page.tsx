@@ -59,7 +59,7 @@ export default function HomePage() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/assets?asset_type=SARANA_PRASARANA&status=TERSEDIA').then((res) => res.json()),
+      fetch('/api/assets?category=VEHICLE&asset_type=SARANA_PRASARANA&status=TERSEDIA').then((res) => res.json()),
       fetch('/api/stats').then((res) => res.json()),
     ])
       .then(([assetsData, statsData]) => {
@@ -102,7 +102,7 @@ export default function HomePage() {
             Peminjaman Sarpras Universitas Bhamada Slawi <br className="hidden sm:inline" />
           </h1>
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            Ajukan peminjaman mobil dinas kampus, ruang kelas, aula, auditorium, hingga perlengkapan pembelajaran secara langsung. Dilengkapi sistem persetujuan bertingkat Staff & Kepala Sarpras secara transparan.
+            Ajukan peminjaman mobil dinas kampus, ruang kelas, aula, hingga perlengkapan kegiatan secara langsung. Verifikasi transparan oleh Kepala Sarpras, Kepala BAUK, dan Staff Sarpras.
           </p>
 
           {/* Quick Tracking Search Bar */}
@@ -322,9 +322,9 @@ export default function HomePage() {
             <div className="w-10 h-10 rounded-xl bg-purple-600 text-white font-bold flex items-center justify-center text-sm mb-4">
               03
             </div>
-            <h4 className="font-bold text-slate-900 mb-2">Verifikasi Staff & Kepala</h4>
+            <h4 className="font-bold text-slate-900 mb-2">Persetujuan Kepala Sarpras &amp; BAUK</h4>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Staff memeriksa kesiapan unit dan sopir, lalu Kepala Sarpras menyetujui izin penggunaan secara digital.
+              Kepala Sarpras dan Kepala BAUK menyetujui pengajuan secara online tanpa perlu saling menunggu urutan.
             </p>
           </div>
 
@@ -333,9 +333,9 @@ export default function HomePage() {
             <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white font-bold flex items-center justify-center text-sm mb-4">
               04
             </div>
-            <h4 className="font-bold text-slate-900 mb-2">Cetak Surat & Ambil Unit</h4>
+            <h4 className="font-bold text-slate-900 mb-2">Cetak Surat &amp; Serah Terima Staff</h4>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Unduh Surat Izin resmi di halaman pelacakan, dan serahkan ke bagian Sarpras saat pengambilan kunci/barang.
+              Cetak Surat Izin di halaman pelacakan, lalu temui Staff Sarpras untuk verifikasi penyerahan kunci atau unit.
             </p>
           </div>
         </div>

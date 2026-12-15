@@ -22,7 +22,7 @@ export function StatusBadge({ status, value, type = 'loan' }: StatusBadgeProps) 
 
   if (type === 'loan') {
     switch (s) {
-      // Semua pengajuan menunggu tiga tanda tangan, bukan berurutan per tahap.
+      // Menunggu persetujuan paralel Kepala Sarpras & Kepala BAUK.
       case 'PENDING_APPROVAL':
       case 'PENDING_STAFF':
       case 'PENDING_HEAD':
@@ -30,14 +30,14 @@ export function StatusBadge({ status, value, type = 'loan' }: StatusBadgeProps) 
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
             <Clock className="w-3.5 h-3.5 animate-pulse" />
-            Menunggu Persetujuan (Staff, Kepala, Administrasi)
+            Menunggu Persetujuan (Kepala Sarpras &amp; BAUK)
           </span>
         );
       case 'APPROVED':
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Disetujui (Siap Pakai)
+            Disetujui (Siap Diserahkan)
           </span>
         );
       case 'IN_USE':
