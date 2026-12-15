@@ -36,6 +36,7 @@ interface LoanDetail {
   purpose: string;
   destination?: string;
   driver_needed?: number;
+  driver_name?: string;
   status: string;
   staff_notes?: string;
   head_notes?: string;
@@ -453,6 +454,14 @@ function TrackingContent() {
                 <span className="text-slate-500">Lokasi / Rute Tujuan:</span>
                 <p className="font-semibold text-slate-800 text-sm">{loan.destination || loan.asset_location}</p>
               </div>
+              {loan.driver_needed ? (
+                <div className="space-y-1">
+                  <span className="text-slate-500">Nama Sopir:</span>
+                  <p className="font-semibold text-slate-800 text-sm">
+                    {loan.driver_name || 'Disediakan Driver Kampus'}
+                  </p>
+                </div>
+              ) : null}
               <div className="sm:col-span-2 space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-100">
                 <span className="text-slate-500 font-bold">Keperluan / Agenda:</span>
                 <p className="text-slate-700 text-xs mt-0.5 leading-relaxed">{loan.purpose}</p>

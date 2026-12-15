@@ -55,6 +55,7 @@ interface LoanItem {
   purpose: string;
   destination?: string;
   driver_needed?: number;
+  driver_name?: string;
   attachment_url?: string;
   status: string;
   staff_notes?: string;

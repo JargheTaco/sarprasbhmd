@@ -80,6 +80,7 @@ create table if not exists loan_requests (
   purpose text not null,
   destination text,
   driver_needed boolean not null default false,
+  driver_name text,
   attachment_url text,
   status text not null,
   staff_notes text,
@@ -107,6 +108,7 @@ alter table loan_requests alter column asset_id drop not null;
 alter table loan_requests add column if not exists room_building text;
 alter table loan_requests add column if not exists room_name text;
 alter table loan_requests add column if not exists equipment_items text;
+alter table loan_requests add column if not exists driver_name text;
 alter table loan_requests add column if not exists admin_umum_notes text;
 alter table loan_requests add column if not exists admin_umum_checklist jsonb;
 alter table loan_requests add column if not exists admin_umum_approved_at timestamptz;

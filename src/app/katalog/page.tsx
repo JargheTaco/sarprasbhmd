@@ -112,7 +112,7 @@ export default function KatalogPage() {
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2.5">
           <Building2 className="w-4 h-4 shrink-0 mt-0.5 text-blue-600" />
           <div>
-            <strong className="block">Peminjaman Ruangan &amp; Perlengkapan (Tanpa Database):</strong>
+            <strong className="block">Peminjaman Ruangan &amp; Perlengkapan:</strong>
             <span>
               Ruang kelas, aula, maupun barang seperti kabel HDMI dan kabel roll bisa langsung diisi di{' '}
               <Link href="/pinjam" className="underline font-semibold text-blue-700">

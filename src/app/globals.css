@@ -27,7 +27,8 @@ body {
 
 @media print {
   @page {
-    margin: 8mm;
+    size: A4 portrait;
+    margin: 7mm;
   }
 
   @page kir {
@@ -108,9 +109,11 @@ body {
     box-sizing: border-box !important;
     width: 100% !important;
     min-height: 0 !important;
-    padding: 4mm !important;
-    font-size: 9.5pt !important;
+    padding: 2mm 4mm !important;
+    font-size: 9pt !important;
     line-height: 1.25 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .print-letter .letter-content > div {

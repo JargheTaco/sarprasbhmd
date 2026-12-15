@@ -87,6 +87,7 @@ function PinjamFormContent() {
     purpose: '',
     destination: '',
     driver_needed: false,
+    driver_name: '',
     attachment_url: '',
   });
 
@@ -171,6 +172,10 @@ function PinjamFormContent() {
         setErrorMsg('Silakan pilih unit mobil atau bis kampus yang ingin dipinjam.');
         return;
       }
+      if (formData.driver_needed && !formData.driver_name.trim()) {
+        setErrorMsg('Silakan isi nama sopir yang diperlukan.');
+        return;
+      }
       if (blockedVehicleMap.has(selectedVehicleId)) {
         setErrorMsg('Unit kendaraan tersebut masih dalam peminjaman aktif dan belum dikembalikan.');
         return;
@@ -207,6 +212,9 @@ function PinjamFormContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
+          driver_needed: borrowKind === 'VEHICLE' && formData.driver_needed,
+          driver_name:
+            borrowKind === 'VEHICLE' && formData.driver_needed ? formData.driver_name.trim() : null,
           asset_id: borrowKind === 'VEHICLE' ? selectedVehicleId : null,
           room_building: borrowKind === 'ROOM' ? roomBuilding : null,
           room_name: borrowKind === 'ROOM' ? roomName.trim() : null,
@@ -256,6 +264,7 @@ function PinjamFormContent() {
       purpose: '',
       destination: '',
       driver_needed: false,
+      driver_name: '',
       attachment_url: '',
     });
   };
@@ -740,13 +749,37 @@ function PinjamFormContent() {
                     <input
                       type="checkbox"
                       checked={formData.driver_needed}
-                      onChange={(e) => setFormData({ ...formData, driver_needed: e.target.checked })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          driver_needed: e.target.checked,
+                          driver_name: e.target.checked ? formData.driver_name : '',
+                        })
+                      }
                       className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
                     />
                     <span className="text-xs font-semibold text-slate-700">
                       Memerlukan Driver / Supir Dinas dari Sarpras Kampus
                     </span>
                   </label>
+
+                  {formData.driver_needed && (
+                    <div className="space-y-1.5">
+                      <label htmlFor="driver_name" className="text-xs font-bold text-slate-700">
+                        Nama Sopir *
+                      </label>
+                      <input
+                        id="driver_name"
+                        name="driver_name"
+                        type="text"
+                        required
+                        placeholder="Masukkan nama sopir"
+                        value={formData.driver_name}
+                        onChange={(e) => setFormData({ ...formData, driver_name: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 

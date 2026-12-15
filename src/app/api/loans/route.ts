@@ -134,6 +134,7 @@ export async function POST(req: NextRequest) {
       purpose,
       destination,
       driver_needed,
+      driver_name,
       attachment_url,
       room_building,
       room_name,
@@ -149,6 +150,12 @@ export async function POST(req: NextRequest) {
         room_name.trim()
     );
     const hasEquipment = Boolean(equipmentText);
+    const driverNeeded = Boolean(driver_needed);
+    const driverName = typeof driver_name === 'string' ? driver_name.trim() : '';
+
+    if (driverNeeded && hasVehicle && !driverName) {
+      return NextResponse.json({ error: 'Nama sopir wajib diisi jika memerlukan sopir.' }, { status: 400 });
+    }
 
     if (
       !borrower_name ||
@@ -301,7 +308,8 @@ export async function POST(req: NextRequest) {
       end_time,
       purpose: String(purpose).trim(),
       destination: destination ? String(destination).trim() : null,
-      driver_needed: !!driver_needed,
+      driver_needed: driverNeeded && hasVehicle,
+      driver_name: driverNeeded && hasVehicle ? driverName : null,
       attachment_url: attachment_url ? String(attachment_url).trim() : null,
       status: 'PENDING_APPROVAL',
       created_at: now,
