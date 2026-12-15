@@ -41,9 +41,10 @@ export async function GET(req: NextRequest, { params }: Params) {
     }>;
 
     const { equipmentText, cleanPurpose } = extractEquipmentFromLoan(row);
+    const mainAsset = row.assets || row.asset_snapshot;
     const summary = formatLoanSummaryTitle({
       asset_id: row.asset_id,
-      assets: row.assets,
+      assets: mainAsset,
       itemAssets,
       room_building: row.room_building,
       room_name: row.room_name,
@@ -54,13 +55,13 @@ export async function GET(req: NextRequest, { params }: Params) {
       ...row,
       purpose: cleanPurpose,
       equipment_items: equipmentText || null,
-      asset_items: [...(row.assets ? [row.assets] : []), ...itemAssets],
+      asset_items: [...(mainAsset ? [mainAsset] : []), ...itemAssets],
       asset_name: summary.asset_name,
       asset_code: summary.asset_code,
       asset_category: summary.asset_category,
       asset_location: summary.asset_location,
-      asset_specs: row.assets?.specs,
-      asset_condition: row.assets?.condition,
+      asset_specs: mainAsset?.specs,
+      asset_condition: mainAsset?.condition,
       assets: undefined,
     };
 

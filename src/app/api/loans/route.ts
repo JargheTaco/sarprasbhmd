@@ -23,6 +23,13 @@ interface RawLoanRow {
   equipment_items?: string | null;
   purpose: string;
   status: string;
+  asset_snapshot?: {
+    name?: string | null;
+    code?: string | null;
+    category?: string | null;
+    location?: string | null;
+    specs?: string | null;
+  } | null;
   assets?: {
     name?: string | null;
     code?: string | null;
@@ -74,6 +81,7 @@ export async function GET(req: NextRequest) {
 
     const loans = rows
       .map((loan) => {
+        const mainAsset = loan.assets || loan.asset_snapshot;
         const itemAssets = (itemRows || [])
           .filter((item) => item.loan_request_id === loan.id)
           .map((item) => item.assets?.[0])
@@ -82,7 +90,7 @@ export async function GET(req: NextRequest) {
         const { equipmentText, cleanPurpose } = extractEquipmentFromLoan(loan);
         const summary = formatLoanSummaryTitle({
           asset_id: loan.asset_id,
-          assets: loan.assets,
+          assets: mainAsset,
           itemAssets,
           room_building: loan.room_building,
           room_name: loan.room_name,
@@ -93,12 +101,12 @@ export async function GET(req: NextRequest) {
           ...loan,
           purpose: cleanPurpose,
           equipment_items: equipmentText || null,
-          asset_items: [...(loan.assets ? [loan.assets] : []), ...itemAssets],
+          asset_items: [...(mainAsset ? [mainAsset] : []), ...itemAssets],
           asset_name: summary.asset_name,
           asset_code: summary.asset_code,
           asset_category: summary.asset_category,
           asset_location: summary.asset_location,
-          asset_specs: loan.assets?.specs,
+          asset_specs: mainAsset?.specs,
           assets: undefined,
         };
       })

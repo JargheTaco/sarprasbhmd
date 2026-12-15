@@ -6,6 +6,7 @@ import {
   resolveAssetType,
   withoutAssetType,
 } from '@/lib/assetTypes';
+import { deleteAssetsPreservingHistory } from '@/lib/assetDeletion';
 import { getCurrentUser } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
@@ -263,34 +264,18 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Gedung tidak memiliki aset' }, { status: 404 });
     }
 
-    const assetIds = assets.map((asset) => asset.id);
-    const [{ data: linkedLoans, error: loansError }, { data: linkedMaintenance, error: maintenanceError }] = await Promise.all([
-      supabaseAdmin.from('loan_requests').select('id').in('asset_id', assetIds).limit(1),
-      supabaseAdmin.from('maintenance_records').select('id').in('asset_id', assetIds).limit(1),
-    ]);
-    if (loansError) throw loansError;
-    if (maintenanceError) throw maintenanceError;
-
-    if (linkedLoans?.length) {
+    const result = await deleteAssetsPreservingHistory(assets.map((asset) => asset.id));
+    if (!result.success) {
       return NextResponse.json(
-        { error: 'Gedung tidak dapat dihapus karena memiliki aset dengan riwayat peminjaman.' },
-        { status: 400 }
+        { error: result.message },
+        { status: result.code === 'ACTIVE_LOAN' ? 409 : 400 }
       );
     }
-    if (linkedMaintenance?.length) {
-      return NextResponse.json(
-        { error: 'Gedung tidak dapat dihapus karena memiliki aset dengan riwayat perawatan.' },
-        { status: 400 }
-      );
-    }
-
-    const { error: deleteError } = await supabaseAdmin.from('assets').delete().eq('building', building);
-    if (deleteError) throw deleteError;
 
     return NextResponse.json({
       success: true,
       message: `Gedung ${building} dan ${assets.length} aset berhasil dihapus`,
-      deletedCount: assets.length,
+      deletedCount: result.deleted_count ?? assets.length,
     });
   } catch (err: unknown) {
     console.error('Delete building assets error:', err);
