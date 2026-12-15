@@ -46,12 +46,13 @@ export default function KatalogPage() {
     let url = '/api/assets?asset_type=SARANA_PRASARANA&category=VEHICLE';
     if (search.trim()) url += `&q=${encodeURIComponent(search.trim())}`;
 
-    setLoading(true);
+    let cancelled = false;
     Promise.all([
       fetch(url).then((res) => res.json()),
       fetch('/api/loans').then((res) => res.json()),
     ])
       .then(([assetsData, loansData]) => {
+        if (cancelled) return;
         if (assetsData?.assets) {
           setAssets(assetsData.assets);
         }
@@ -62,7 +63,13 @@ export default function KatalogPage() {
         }
       })
       .catch((err) => console.error(err))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [search]);
 
   const blockedVehicleMap = useMemo(() => {
@@ -136,7 +143,10 @@ export default function KatalogPage() {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setLoading(true);
+              setSearch(e.target.value);
+            }}
             placeholder="Cari mobil, bis, plat nomor, atau lokasi..."
             className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />

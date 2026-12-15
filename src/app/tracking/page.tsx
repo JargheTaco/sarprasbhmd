@@ -64,15 +64,11 @@ function TrackingContent() {
 
   const [inputTicket, setInputTicket] = useState(initialTicket);
   const [loan, setLoan] = useState<LoanDetail | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(initialTicket));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showLetterModal, setShowLetterModal] = useState(false);
 
-  const fetchLoan = async (code: string) => {
-    if (!code.trim()) return;
-    setLoading(true);
-    setErrorMsg(null);
-
+  const loadLoanData = async (code: string): Promise<{ loan: LoanDetail | null; error: string | null }> => {
     try {
       const res = await fetch(`/api/loans/${encodeURIComponent(code.trim())}`);
       const responseText = await res.text();
@@ -80,30 +76,40 @@ function TrackingContent() {
       try {
         data = JSON.parse(responseText) as { loan?: LoanDetail; error?: string };
       } catch {
-        throw new Error('Server mengembalikan respons yang tidak valid. Silakan coba lagi.');
+        return { loan: null, error: 'Server mengembalikan respons yang tidak valid. Silakan coba lagi.' };
       }
 
-      if (!res.ok) {
-        throw new Error(data.error || 'Data tiket tidak ditemukan');
+      if (!res.ok || !data.loan) {
+        return { loan: null, error: data.error || 'Data tiket tidak ditemukan' };
       }
-
-      if (!data.loan) {
-        throw new Error('Data tiket tidak ditemukan');
-      }
-      setLoan(data.loan);
+      return { loan: data.loan, error: null };
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gagal melacak tiket';
-      setErrorMsg(msg);
-      setLoan(null);
-    } finally {
-      setLoading(false);
+      return { loan: null, error: err instanceof Error ? err.message : 'Gagal melacak tiket' };
     }
   };
 
+  const fetchLoan = async (code: string) => {
+    if (!code.trim()) return;
+    setLoading(true);
+    setErrorMsg(null);
+    const result = await loadLoanData(code);
+    setLoan(result.loan);
+    setErrorMsg(result.error);
+    setLoading(false);
+  };
+
   useEffect(() => {
-    if (initialTicket) {
-      fetchLoan(initialTicket);
-    }
+    if (!initialTicket.trim()) return;
+    let cancelled = false;
+    loadLoanData(initialTicket).then((result) => {
+      if (cancelled) return;
+      setLoan(result.loan);
+      setErrorMsg(result.error);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [initialTicket]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {

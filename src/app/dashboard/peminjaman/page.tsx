@@ -162,7 +162,21 @@ function PeminjamanContent() {
   };
 
   useEffect(() => {
-    fetchData();
+    let cancelled = false;
+    Promise.all([fetch('/api/auth/me'), fetch('/api/loans')])
+      .then(async ([userRes, loansRes]) => {
+        const [userData, loansData] = await Promise.all([userRes.json(), loansRes.json()]);
+        if (cancelled) return;
+        if (userData?.user) setUser(userData.user);
+        if (loansData?.loans) setLoans(loansData.loans);
+      })
+      .catch((err) => console.error(err))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredLoans = loans.filter((l) => {
