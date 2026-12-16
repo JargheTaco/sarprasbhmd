@@ -41,6 +41,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const body = await req.json();
     const {
+      code: rawCode,
       name,
       category,
       building,
@@ -60,10 +61,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
       book_value,
       funding_source,
     } = body;
+    const code = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
 
-    if (!name || !category || !building || !room) {
+    if (!code || !name || !category || !building || !room) {
       return NextResponse.json(
-        { error: 'Nama, Kategori, Gedung, dan Ruang aset wajib diisi' },
+        { error: 'Kode, Nama, Kategori, Gedung, dan Ruang aset wajib diisi' },
         { status: 400 }
       );
     }
@@ -91,6 +93,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
       return NextResponse.json({ error: 'Aset tidak ditemukan' }, { status: 404 });
     }
 
+    const { data: duplicate, error: duplicateError } = await supabaseAdmin
+      .from('assets')
+      .select('id')
+      .eq('code', code)
+      .neq('id', id)
+      .maybeSingle();
+    if (duplicateError) throw duplicateError;
+    if (duplicate) {
+      return NextResponse.json(
+        { error: `Kode aset ${code} sudah digunakan oleh aset lain` },
+        { status: 409 }
+      );
+    }
+
     const assetType = isAssetType(asset_type)
       ? asset_type
       : isAssetType(existing?.asset_type)
@@ -98,6 +114,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         : getSuggestedAssetType(category);
 
     const payload = {
+      code,
       name,
       category,
       building,
