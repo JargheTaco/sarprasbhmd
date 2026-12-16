@@ -4,18 +4,16 @@ import {
   ClipboardList,
   ExternalLink,
   FileSpreadsheet,
-  Info,
   RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
-const DEFAULT_SPREADSHEET_EMBED_URL =
-  '';
+const GOOGLE_SHEETS_OPEN_URL =
+  'https://docs.google.com/spreadsheets/d/1c4ev_n2En_UFXH066H5eTVdsBdFwB8sR-N24Qlqg4is/edit?usp=sharing';
 
 function toEmbedUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
-  if (!trimmed) return DEFAULT_SPREADSHEET_EMBED_URL;
   // Jika URL masih berupa link /edit..., ubah otomatis ke mode /preview agar rapi di iframe
   if (trimmed.includes('/spreadsheets/d/') && !trimmed.includes('/pubhtml')) {
     return trimmed.replace(/\/edit(\?.*)?$/, '/preview');
@@ -23,16 +21,10 @@ function toEmbedUrl(rawUrl: string): string {
   return trimmed;
 }
 
-const GOOGLE_SHEETS_EMBED_URL = toEmbedUrl(
-  process.env.NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL || DEFAULT_SPREADSHEET_EMBED_URL
-);
-
-const GOOGLE_SHEETS_OPEN_URL =
-  '';
+const GOOGLE_SHEETS_EMBED_URL = toEmbedUrl(GOOGLE_SHEETS_OPEN_URL);
 
 export default function InventarisAsetKampusPublikPage() {
   const [reloadKey, setReloadKey] = useState(0);
-  const isPlaceholder = GOOGLE_SHEETS_EMBED_URL.includes('GANTI_DENGAN_ID');
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
@@ -66,7 +58,7 @@ export default function InventarisAsetKampusPublikPage() {
               Muat Ulang Tampilan
             </button>
             <a
-              href={process.env.NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL?.trim() || GOOGLE_SHEETS_OPEN_URL}
+              href={GOOGLE_SHEETS_OPEN_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
@@ -88,18 +80,6 @@ export default function InventarisAsetKampusPublikPage() {
           </span>
         </div>
       </header>
-
-      {isPlaceholder && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
-          <p className="font-bold flex items-center gap-2">
-            <Info className="w-4 h-4 text-amber-600 shrink-0" />
-            URL Google Sheets Belum Diatur
-          </p>
-          <p className="text-amber-800">
-            Atur URL melalui variabel <code className="px-1 py-0.5 rounded bg-amber-100 font-mono">NEXT_PUBLIC_GOOGLE_SHEETS_EMBED_URL</code>.
-          </p>
-        </div>
-      )}
 
       {/* Responsive Google Sheets Iframe */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
