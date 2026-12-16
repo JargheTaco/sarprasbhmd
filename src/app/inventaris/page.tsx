@@ -8,6 +8,7 @@ import {
   Printer,
   Search,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -67,7 +68,7 @@ export default function InventarisPublikPage() {
   useEffect(() => {
     fetch('/api/assets?asset_type=INVENTARIS')
       .then(res => res.json())
-      .then(data => setAssets(data?.assets || []))
+      .then(data => setAssets((data?.assets || []).filter((asset: Asset) => asset.category !== 'VEHICLE')))
       .catch(() => setAssets([]))
       .finally(() => setLoading(false));
   }, []);
@@ -241,8 +242,14 @@ export default function InventarisPublikPage() {
           <div className="border-b-[3px] border-slate-900 px-8 py-4 bg-white">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full border-2 border-slate-900 bg-emerald-50 flex items-center justify-center text-[10px] font-black text-slate-800">
-                  UB
+                <div className="w-14 h-14 rounded-full border-2 border-slate-900 bg-white p-1 flex items-center justify-center">
+                  <Image
+                    src="/logo-universitas.png"
+                    alt="Logo Universitas Bhamada Slawi"
+                    width={48}
+                    height={48}
+                    className="h-full w-full object-contain"
+                  />
                 </div>
                 <div>
                   <p className="text-[10px] text-slate-600 uppercase tracking-[0.25em]">Universitas Bhamada Slawi</p>

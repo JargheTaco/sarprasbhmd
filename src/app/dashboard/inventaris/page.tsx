@@ -4,6 +4,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import {
   AlertCircle,
   Building2,
+  Car,
   ChevronDown,
   ChevronRight,
   Edit3,
@@ -11,7 +12,6 @@ import {
   Printer,
   Search,
   Trash2,
-  Upload,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -251,13 +251,6 @@ export default function InventarisPage() {
   >(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Import states
-  const [importing, setImporting] = useState(false);
-  const [importMessage, setImportMessage] = useState<string | null>(null);
-  const [importBuilding, setImportBuilding] = useState('');
-  const [importRoom, setImportRoom] = useState('');
-  const [importAssetType, setImportAssetType] = useState('INVENTARIS');
-
   const fetchAssets = async (searchQuery?: string) => {
     const currentRequestId = ++requestIdRef.current;
     if (abortControllerRef.current) {
@@ -341,20 +334,18 @@ export default function InventarisPage() {
     return years;
   }, [allYears]);
 
-  // Group assets by building → room
-  const grouped = useMemo(() => {
+  const filteredAssets = useMemo(() => {
     const trimmedSearch = search.trim();
     const searchLower = trimmedSearch.toLowerCase();
     const isYearSearch = /^\d{4}$/.test(trimmedSearch);
     const searchYear = isYearSearch ? parseInt(trimmedSearch, 10) : null;
-    const map: Record<string, Record<string, Asset[]>> = {};
 
-    for (const asset of assets) {
+    return assets.filter(asset => {
       if (selectedYear !== 'ALL' && String(asset.purchase_year) !== String(selectedYear)) {
-        continue;
+        return false;
       }
       if (isYearSearch && searchYear) {
-        if (asset.purchase_year !== searchYear) continue;
+        if (asset.purchase_year !== searchYear) return false;
       } else if (searchLower) {
         const matches =
           asset.name?.toLowerCase().includes(searchLower) ||
@@ -363,9 +354,23 @@ export default function InventarisPage() {
           asset.building?.toLowerCase().includes(searchLower) ||
           asset.location?.toLowerCase().includes(searchLower) ||
           asset.specs?.toLowerCase().includes(searchLower);
-        if (!matches) continue;
+        if (!matches) return false;
       }
+      return true;
+    });
+  }, [assets, selectedYear, search]);
 
+  const vehicleAssets = useMemo(
+    () => filteredAssets.filter(asset => asset.category === 'VEHICLE'),
+    [filteredAssets]
+  );
+
+  // Keep vehicles out of room-based KIR groups.
+  const grouped = useMemo(() => {
+    const map: Record<string, Record<string, Asset[]>> = {};
+
+    for (const asset of filteredAssets) {
+      if (asset.category === 'VEHICLE') continue;
       const bld = asset.building || 'Belum Ditentukan';
       const rm = asset.room || asset.location || 'Belum Ditentukan';
       if (!map[bld]) map[bld] = {};
@@ -373,17 +378,17 @@ export default function InventarisPage() {
       map[bld][rm].push(asset);
     }
     return map;
-  }, [assets, selectedYear, search]);
+  }, [filteredAssets]);
 
   const displayedAssets = useMemo(() => {
-    const list: Asset[] = [];
+    const list: Asset[] = [...vehicleAssets];
     for (const bld of Object.keys(grouped)) {
       for (const rm of Object.keys(grouped[bld])) {
         list.push(...grouped[bld][rm]);
       }
     }
     return list;
-  }, [grouped]);
+  }, [grouped, vehicleAssets]);
 
   const buildings = Object.keys(grouped).sort();
   const buildingOptions = useMemo(
@@ -570,32 +575,6 @@ export default function InventarisPage() {
     }
   };
 
-  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setImporting(true);
-    setImportMessage(null);
-    setErrorMsg(null);
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('building', importBuilding);
-      body.append('room', importRoom);
-      body.append('asset_type', importAssetType);
-      const res = await fetch('/api/assets/import', { method: 'POST', body });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Gagal mengimpor inventaris');
-      const duplicateInfo = data.skipped > 0 ? ` (${data.skipped} data dilewati karena kode sudah ada)` : '';
-      setImportMessage(`${data.imported} data berhasil diimpor.${duplicateInfo}`);
-      await fetchAssets();
-    } catch (error: unknown) {
-      setErrorMsg(error instanceof Error ? error.message : 'Gagal mengimpor inventaris');
-    } finally {
-      setImporting(false);
-    }
-  };
-
   const totalAssets = displayedAssets.length;
   const totalNilai = displayedAssets.reduce((sum, a) => sum + (a.purchase_price || 0), 0);
 
@@ -611,7 +590,7 @@ export default function InventarisPage() {
             Inventaris Ruangan &amp; Kelas (KIR)
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Pengelolaan inventaris ruangan/kelas (database utama) &amp; sarpras yang dapat dipinjam. Untuk ribuan arsip aset induk, buka{' '}
+            Pengelolaan inventaris ruangan/kelas dan sarpras yang dapat dipinjam. Kendaraan dinas dikelola di daftar terpisah. Untuk ribuan arsip aset induk, buka{' '}
             <Link href="/dashboard/inventaris-aset" className="text-emerald-700 font-semibold hover:underline">
               Aset Kampus (Spreadsheet)
             </Link>.
@@ -619,26 +598,13 @@ export default function InventarisPage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {canEdit && (
-            <>
-              <label className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer">
-                <Upload className="w-4 h-4" />
-                <span>{importing ? 'Mengimpor...' : 'Impor CSV'}</span>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={handleImport}
-                  disabled={importing}
-                  className="hidden"
-                />
-              </label>
-              <button
-                onClick={handleOpenCreate}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Tambah Aset</span>
-              </button>
-            </>
+            <button
+              onClick={handleOpenCreate}
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tambah Aset</span>
+            </button>
           )}
           <button
             onClick={() => window.print()}
@@ -666,44 +632,10 @@ export default function InventarisPage() {
       </div>
 
       {/* Feedback messages */}
-      {importMessage && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium flex items-start gap-2">
-          <span>✓</span>
-          <span>{importMessage}</span>
-        </div>
-      )}
       {errorMsg && (
         <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
-        </div>
-      )}
-
-      {/* Import CSV helper */}
-      {canEdit && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <input
-            type="text"
-            placeholder="Gedung target impor CSV (opsional)"
-            value={importBuilding}
-            onChange={e => setImportBuilding(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
-          />
-          <select
-            value={importAssetType}
-            onChange={e => setImportAssetType(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400"
-          >
-            <option value="INVENTARIS">Impor ke Inventaris Aset</option>
-            <option value="SARANA_PRASARANA">Impor ke Sarana Prasarana</option>
-          </select>
-          <input
-            type="text"
-            placeholder="Ruang target impor CSV (opsional)"
-            value={importRoom}
-            onChange={e => setImportRoom(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400"
-          />
         </div>
       )}
 
@@ -889,7 +821,7 @@ export default function InventarisPage() {
       {/* Table grouped by gedung & ruang */}
       {loading ? (
         <div className="text-center py-12 text-slate-400 text-sm">Memuat data inventaris...</div>
-      ) : buildings.length === 0 ? (
+      ) : buildings.length === 0 && vehicleAssets.length === 0 ? (
         <div className="text-center py-16 bg-white border border-slate-200 rounded-2xl">
           <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-3" />
           <p className="text-slate-500 text-sm font-medium">Tidak ada data inventaris ditemukan.</p>
@@ -897,6 +829,77 @@ export default function InventarisPage() {
         </div>
       ) : (
         <div className="space-y-4">
+          {vehicleAssets.length > 0 && (
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <div className="flex items-center gap-3 border-b border-slate-200 bg-gradient-to-r from-emerald-50 to-slate-50 px-5 py-4">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600">
+                  <Car className="h-4 w-4 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Kendaraan Dinas</h2>
+                  <p className="text-[10px] text-slate-500">{vehicleAssets.length} unit · dikelola terpisah dari KIR ruangan</p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      <th className="w-12 px-3 py-2 text-center">No</th>
+                      <th className="px-4 py-2 text-left">Kode Aset</th>
+                      <th className="px-4 py-2 text-left">Kendaraan</th>
+                      <th className="px-4 py-2 text-center">Lokasi</th>
+                      <th className="px-4 py-2 text-center">Tahun</th>
+                      <th className="px-4 py-2 text-right">Harga Perolehan</th>
+                      <th className="px-4 py-2 text-center">Kondisi</th>
+                      <th className="px-4 py-2 text-center">Status</th>
+                      {canEdit && <th className="px-4 py-2 text-center">Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {vehicleAssets.map((asset, index) => (
+                      <tr key={asset.id} className="hover:bg-emerald-50/40">
+                        <td className="px-3 py-2.5 text-center font-bold text-slate-500">{index + 1}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap font-mono text-[10px] text-slate-600">{asset.code}</td>
+                        <td className="px-4 py-2.5">
+                          <p className="font-semibold text-slate-900">{asset.name}</p>
+                          {asset.specs && <p className="mt-0.5 max-w-sm text-[10px] text-slate-500">{asset.specs}</p>}
+                        </td>
+                        <td className="px-4 py-2.5 text-center text-slate-600">{asset.building || asset.location || '-'}</td>
+                        <td className="px-4 py-2.5 text-center text-slate-600">{asset.purchase_year || '-'}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap text-right text-slate-700">{formatRupiah(asset.purchase_price)}</td>
+                        <td className="px-4 py-2.5 text-center">
+                          <StatusBadge type="condition" value={asset.condition} />
+                        </td>
+                        <td className="px-4 py-2.5 text-center">
+                          <StatusBadge type="asset" value={asset.status} />
+                        </td>
+                        {canEdit && (
+                          <td className="px-4 py-2.5 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                onClick={() => handleOpenEdit(asset)}
+                                title="Edit kendaraan"
+                                className="rounded-lg p-1.5 text-blue-600 hover:bg-blue-100"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setDeleteTarget({ type: 'asset', asset })}
+                                title="Hapus kendaraan"
+                                className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-100"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           {buildings.map(building => {
             const isSearching = Boolean(search.trim());
             const isOpen = isSearching ? !collapsedBuildings.has(building) : expandedBuildings.has(building);
