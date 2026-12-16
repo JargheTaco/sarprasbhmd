@@ -371,6 +371,23 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: unknown) {
     console.error('Submit loan error:', err);
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      err.code === 'PGRST204' &&
+      'message' in err &&
+      typeof err.message === 'string' &&
+      err.message.includes("'driver_name'")
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            'Kolom driver_name belum tersedia di Supabase. Jalankan supabase-migrations/20261216_loan_driver_name.sql di Supabase SQL Editor.',
+        },
+        { status: 503 }
+      );
+    }
     const message =
       err instanceof Error && err.message.includes('Supabase belum dikonfigurasi')
         ? supabaseConfigErrorMessage
