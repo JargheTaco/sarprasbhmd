@@ -237,7 +237,7 @@ export default function InventarisPublikPage() {
 
       {/* KIR PRINT VIEW */}
       {kirMode && selectedBuilding !== 'ALL' && selectedRoom !== 'ALL' && kirRoomAssets.length > 0 && (
-        <div className="bg-white border-2 border-slate-300 rounded-3xl overflow-hidden shadow-lg print:shadow-none print:border print:rounded-none print:max-w-full">
+        <div className="print-kir bg-white border-2 border-slate-300 rounded-3xl overflow-hidden shadow-lg print:shadow-none print:border print:rounded-none print:max-w-full">
           {/* KIR Header / Kop */}
           <div className="border-b-[3px] border-slate-900 px-8 py-4 bg-white">
             <div className="flex items-center justify-between gap-4">
