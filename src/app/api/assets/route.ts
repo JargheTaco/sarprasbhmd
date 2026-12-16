@@ -6,7 +6,7 @@ import {
   resolveAssetType,
   withoutAssetType,
 } from '@/lib/assetTypes';
-import { deleteAssetsPreservingHistory } from '@/lib/assetDeletion';
+import { AssetDeletionMigrationError, deleteAssetsPreservingHistory } from '@/lib/assetDeletion';
 import { getCurrentUser } from '@/lib/auth';
 import { supabaseAdmin } from '@/lib/supabase';
 import { NextRequest, NextResponse } from 'next/server';
@@ -279,6 +279,9 @@ export async function DELETE(req: NextRequest) {
     });
   } catch (err: unknown) {
     console.error('Delete building assets error:', err);
+    if (err instanceof AssetDeletionMigrationError) {
+      return NextResponse.json({ error: err.message }, { status: 503 });
+    }
     return NextResponse.json({ error: 'Gagal menghapus gedung dan asetnya' }, { status: 500 });
   }
 }
