@@ -1,6 +1,7 @@
 'use client';
 
 import { isPendingApproval } from '@/lib/loanApproval';
+import { ApprovalContacts } from '@/components/ApprovalContacts';
 import { OfficialLetterModal } from '@/components/OfficialLetterModal';
 import { StatusBadge } from '@/components/StatusBadge';
 import {
@@ -254,6 +255,10 @@ function TrackingContent() {
               </p>
             )}
           </div>
+
+          {isPendingApproval(loan.status) && (
+            <ApprovalContacts ticketCode={loan.ticket_code} />
+          )}
 
           {/* 5-Step Progress Tracker */}
           <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm">
